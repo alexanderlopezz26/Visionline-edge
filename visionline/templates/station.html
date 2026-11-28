@@ -1,0 +1,63 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VisionLine Edge QA</title>
+  <link rel="stylesheet" href="{% static 'station.css' %}">
+  <script src="{% static 'station.js' %}" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="eyebrow">Visual inspection station</p><h1>VisionLine Edge QA</h1></div>
+      <p id="state" class="status" aria-live="polite">Connecting</p>
+    </header>
+    <section class="controls" aria-label="Replay controls">
+      <div class="actions">
+        <button id="start" type="button" disabled>Start replay</button>
+        <button id="stop" type="button" disabled>Stop replay</button>
+      </div>
+      <label for="scenario">Controller scenario</label>
+      <select id="scenario">
+        <option value="normal">Normal ACK</option>
+        <option value="delayed">Delayed ACK</option>
+        <option value="timeout">ACK timeout</option>
+        <option value="disconnected">Disconnected</option>
+        <option value="duplicate">Duplicate delivery</option>
+      </select>
+      <span id="progress">0 / 0</span>
+    </section>
+    <p id="notice" role="alert" hidden></p>
+    <div class="inspection-grid">
+      <section class="panel">
+        <h2>Latest inspection</h2>
+        <div class="image-frame">
+          <img id="preview" alt="Preview of inspected part" hidden>
+          <p id="preview-empty">No image available</p>
+        </div>
+      </section>
+      <section class="panel readout">
+        <h2>Decision</h2>
+        <p id="decision" class="decision">—</p>
+        <dl>
+          <div><dt>Part</dt><dd id="part">—</dd></div>
+          <div><dt>Inspection ID</dt><dd id="record-id">—</dd></div>
+          <div><dt>Score / threshold</dt><dd id="score">—</dd></div>
+          <div><dt>Inspection latency</dt><dd id="latency">—</dd></div>
+          <div><dt>Controller delivery</dt><dd id="delivery">—</dd></div>
+          <div><dt>Processing error</dt><dd id="error">—</dd></div>
+        </dl>
+      </section>
+    </div>
+    <section class="panel history">
+      <div class="history-header"><h2>Recent inspections</h2><p id="counts">0 PASS · 0 FAIL · 0 ERROR</p></div>
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Part</th><th scope="col">Decision</th><th scope="col">Score</th><th scope="col">Latency</th><th scope="col">Delivery</th></tr></thead>
+        <tbody id="history"><tr><td colspan="5">No inspections yet</td></tr></tbody>
+      </table></div>
+    </section>
+  </main>
+</body>
+</html>

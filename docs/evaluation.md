@@ -17,4 +17,43 @@ The target decision is whether a quality operator needs to review an item. False
 
 ## Results
 
-Awaiting the official test run. Synthetic fixtures exercise software behavior.
+The first official run scored all 83 images, with 20 normals and 63 anomalies (75.9% prevalence). It recorded zero processing errors. Image AUROC was 0.9444.
+
+| Metric | Result |
+| --- | --- |
+| True negatives | 19 of 20 |
+| False positives | 1 of 20 |
+| True positives | 47 of 63 |
+| False negatives | 16 of 63 |
+| Anomaly precision | 47 of 48, 97.9% |
+| Anomaly recall | 47 of 63, 74.6% |
+| False positive rate | 1 of 20, 5.0% |
+| False negative rate | 16 of 63, 25.4% |
+
+| Defect group | Detected | Missed | AUROC against the 20 normals |
+| --- | ---: | ---: | ---: |
+| Broken large | 17 of 20 | 3 | 0.9875 |
+| Broken small | 17 of 22 | 5 | 0.9068 |
+| Contamination | 13 of 21 | 8 | 0.9429 |
+
+Contamination accounts for half of the missed anomalies. AUROC reflects ranking over thresholds. The measured recall describes performance at the frozen threshold. The small normal sample and elevated anomaly prevalence limit generalization of the rates and precision. The protocol did not evaluate localization.
+
+## Station benchmark
+
+Windows 11 on AMD Ryzen 5 4600H with approximately 15.4 GiB available to the runtime. Python 3.15.2, NumPy 2.5.5, Pillow 13.0.0, Django 6.1.3 and PostgreSQL 18.6. Each run used 10 warm-up requests followed by 100 sequential requests. The bottle benchmark cycled 21 contamination images at 900×900 after the official evaluation. The synthetic run cycled 25 fixtures at 160×160, including the corrupt file.
+
+| Input | Inference p50 / p95 | Persisted inspection p50 / p95 | API round trip p50 / p95 | Throughput |
+| --- | --- | --- | --- | --- |
+| Bottle | 17.58 / 18.40 ms | 83.04 / 85.18 ms | 89.90 / 92.91 ms | 10.93 inspections/s |
+| Synthetic | 2.03 / 2.28 ms | 9.33 / 15.83 ms | 16.09 / 22.68 ms | 59.95 inspections/s |
+
+The API time includes Django dispatch, image preview generation, inference, database commit and the immediate simulated ACK. It is measured in-process and excludes browser polling and network transport. Both normal-mode runs received 100 ACKs. The synthetic run recorded four ERROR rows due to repeated corrupt inputs. The bottle run recorded none. Bottle fault cases were measured once with 100 ms poll intervals:
+
+| Scenario | Result | Attempts | Duplicate receipts | Wall time |
+| --- | --- | ---: | ---: | ---: |
+| Delayed ACK | Acknowledged | 2 | 1 | 847 ms |
+| ACK loss | Timeout | 3 | 2 | 1718 ms |
+| Disconnected | Failed | 3 | 0 | 1725 ms |
+| Duplicate delivery | Acknowledged | 1 | 1 | 89 ms |
+
+The local JSON reports are in `artifacts/`, with per-image checksums and scores in `bottle-v1-report.json`. The archive, frozen model and per-image reports are ignored by Git.

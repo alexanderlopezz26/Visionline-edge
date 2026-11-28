@@ -44,3 +44,15 @@ def test_decision_and_error_denominators():
     ]
     assert rates(rows)["anomaly_errors"] == 1
     assert rates(rows)["anomaly"] == 2
+
+
+def test_evaluate_counts_identical_corrupt_inputs_as_errors(tmp_path):
+    root = tmp_path / "data"
+    make_demo(root)
+    model = tmp_path / "model.json"
+    freeze(root, "synthetic", model)
+    for group in ("good", "defect"):
+        (root / "test" / group / "invalid.png").write_bytes(b"invalid")
+    metrics = evaluate(root, model, tmp_path / "report.json")
+    assert metrics["scored_normal"] == metrics["scored_anomaly"] == 12
+    assert metrics["normal_errors"] == metrics["anomaly_errors"] == 1
