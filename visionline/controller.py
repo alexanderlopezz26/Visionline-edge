@@ -54,6 +54,7 @@ def advance(delivery, mode, now):
         delivery.events.append({"at": now.isoformat(), "mode": mode, "status": delivery.status})
     elif now >= delivery.next_attempt:
         delivery.attempts += 1
+        already_applied = delivery.applied_at is not None
         ack = transmit(delivery, mode, now)
         if not acknowledge(delivery, ack, now):
             delivery.error = "disconnected" if mode == "disconnected" else "ack_timeout"
@@ -61,6 +62,9 @@ def advance(delivery, mode, now):
         delivery.events.append({
             "attempt": delivery.attempts, "at": now.isoformat(), "mode": mode,
             "status": delivery.status, "error": delivery.error,
+            "message_id": str(delivery.id), "inspection_id": str(delivery.inspection_id),
+            "decision": delivery.inspection.decision,
+            "applied": not already_applied and delivery.applied_at is not None,
         })
     else:
         return

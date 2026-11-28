@@ -93,6 +93,10 @@ def test_scenarios(mode, expected, attempts, duplicates):
     assert (delivery.status, delivery.attempts, delivery.duplicate_count) == (expected, attempts, duplicates)
     assert (delivery.acknowledged_at is not None) == (expected == "acknowledged")
     assert (delivery.applied_at is None) == (mode == "disconnected")
+    transmitted = [event for event in delivery.events if "attempt" in event]
+    assert {event["decision"] for event in transmitted} == {"ERROR"}
+    assert {event["message_id"] for event in transmitted} == {str(delivery.id)}
+    assert sum(event["applied"] for event in transmitted) == (mode != "disconnected")
 
 
 def test_reconnect_and_ack_correlation(client, replay):

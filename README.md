@@ -46,7 +46,7 @@ Create `data` and place the archive there before extraction. The first command p
 
 The station accepts a flat directory of local images via `VISIONLINE_REPLAY_DIR` and a frozen artifact via `VISIONLINE_MODEL`. Use a model trained on the same part category under similar capture conditions. [Station and API contracts](ARCHITECTURE.md)
 
-The frozen model scored 0.9444 AUROC on 83 official images. At its calibrated threshold it detected 47 of 63 anomalies and flagged one of 20 normals. The bottle station benchmark reported 18.40 ms inference p95 and 92.91 ms API p95. [Full results and conditions](docs/evaluation.md)
+The frozen model scored 0.9444 AUROC on 83 official images. At its calibrated threshold it detected 47 of 63 anomalies and flagged one of 20 normals. The bottle station benchmark reported 18.60 ms inference p95 and 95.72 ms API p95. [Full results and conditions](docs/evaluation.md)
 
 ## Three-minute demo
 
@@ -57,7 +57,7 @@ The frozen model scored 0.9444 AUROC on 83 official images. At its calibrated th
 | 1:25–2:05 | Let a normal replay reach the corrupted fixture. Show ERROR with no score or image and the acknowledgement of that ERROR decision. |
 | 2:05–3:00 | Explain the normal-only training and calibration split, the official confusion matrix, and how held-out false negatives differ from processing errors. |
 
-The detector assumes stable lighting and aligned parts. This CPU baseline reports image-level scores. The UI, PostgreSQL and simulator run on one workstation and have no physical outputs. Closing the operator page pauses the browser-driven replay clock. Simulator timeouts measure application-level delivery behavior.
+The detector assumes stable lighting and aligned parts. This CPU baseline reports image-level scores. The UI, PostgreSQL and controller simulator run on one workstation. All controller outputs remain simulated. Closing the operator page pauses the browser-driven replay clock. Simulator timeouts measure application-level delivery behavior.
 
 ## Portfolio notes
 

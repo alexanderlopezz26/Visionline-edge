@@ -122,7 +122,11 @@ def command(action, mode=None):
             station.state = "stopped"
     elif action == "tick":
         now = timezone.now()
-        pending = list(Delivery.objects.filter(status="pending").order_by("created_at")[:MAX_BATCH])
+        pending = list(
+            Delivery.objects.filter(status="pending").select_related("inspection")
+            .defer("inspection__preview")
+            .order_by("created_at")[:MAX_BATCH]
+        )
         for delivery in pending:
             controller.advance(delivery, station.mode, now)
         if station.state == "running" and not Delivery.objects.filter(status="pending").exists():
