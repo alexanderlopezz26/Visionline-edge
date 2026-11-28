@@ -1,0 +1,46 @@
+import io
+import math
+
+import pytest
+from PIL import Image
+
+from visionline.dataset import evaluate, freeze, make_demo, rates
+from visionline.vision import Detector, InvalidImage, decision, decode
+
+
+@pytest.mark.parametrize("payload", [b"", b"broken PNG", b"x" * (8 * 1024 * 1024 + 1)])
+def test_invalid_input(payload):
+    with pytest.raises(InvalidImage):
+        decode(payload)
+
+
+@pytest.mark.parametrize("size,format", [((2048, 2048), "PNG"), ((32, 32), "GIF")])
+def test_image_limits(size, format):
+    content = io.BytesIO()
+    Image.new("RGB", size).save(content, format=format)
+    with pytest.raises(InvalidImage):
+        decode(content.getvalue())
+
+
+def test_calibration_is_disjoint_and_model_is_deterministic(tmp_path):
+    root = tmp_path / "data"
+    make_demo(root)
+    first, second = tmp_path / "a.json", tmp_path / "b.json"
+    stats = freeze(root, "synthetic", first)
+    assert stats == freeze(root, "synthetic", second)
+    model = Detector.load(first)
+    assert model.score((root / "test/good/001.png").read_bytes()) < model.threshold
+    assert evaluate(root, first, tmp_path / "report.json")["auroc"] == 1.0
+
+
+def test_decision_and_error_denominators():
+    assert decision(1.0, 1.0) == "FAIL"
+    assert decision(0.9, 1.0) == "PASS"
+    assert decision(math.nan, 1.0) == "ERROR"
+    rows = [
+        {"label": "good", "decision": "PASS", "score": 0.1},
+        {"label": "defect", "decision": "FAIL", "score": 1.5},
+        {"label": "defect", "decision": "ERROR", "score": None},
+    ]
+    assert rates(rows)["anomaly_errors"] == 1
+    assert rates(rows)["anomaly"] == 2

@@ -1,0 +1,11 @@
+/.venv/
+/.pgdata/
+/.pglog
+/.scratch/
+/data/
+/artifacts/
+.env
+__pycache__/
+.pytest_cache/
+*.pyc
+*.sqlite3
