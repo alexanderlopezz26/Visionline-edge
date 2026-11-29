@@ -3,6 +3,8 @@ import uuid
 from django.db import models
 from django.db.models import Q
 
+REVIEWABLE_DECISIONS = ("FAIL", "ERROR")
+
 
 class Station(models.Model):
     state = models.CharField(max_length=12, default="idle")
@@ -30,6 +32,10 @@ class Inspection(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=["-created_at", "-id"], condition=Q(decision__in=REVIEWABLE_DECISIONS),
+                         name="inspection_review_queue_idx"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=(Q(decision="ERROR", score__isnull=True) |
@@ -37,6 +43,20 @@ class Inspection(models.Model):
                 name="inspection_decision_score",
             )
         ]
+
+
+class InspectionReview(models.Model):
+    class Disposition(models.TextChoices):
+        CONFIRMED_DEFECT = "confirmed_defect", "Confirmed defect"
+        FALSE_REJECT = "false_reject", "False reject"
+        TECHNICAL_ISSUE = "technical_issue", "Technical issue"
+        INCONCLUSIVE = "inconclusive", "Inconclusive"
+
+    inspection = models.OneToOneField(Inspection, on_delete=models.PROTECT, related_name="review")
+    disposition = models.CharField(max_length=16, choices=Disposition)
+    reviewer = models.CharField(max_length=60)
+    note = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class Delivery(models.Model):

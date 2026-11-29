@@ -1,0 +1,62 @@
+{% load static tz %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ inspection.part_id }} · Exception review</title>
+  <link rel="stylesheet" href="{% static 'station.css' %}">
+</head>
+<body>
+  <main>
+    <header class="page-heading">
+      <h1>Review {{ inspection.part_id }}</h1>
+      <a href="{% url 'review-queue' %}">Back to review queue</a>
+    </header>
+    <div class="inspection-grid">
+      <section class="panel">
+        <h2>Inspection evidence</h2>
+        <div class="image-frame">
+          {% if inspection.image_sha256 and inspection.error != "invalid_image" %}
+          <img src="{% url 'inspection-preview' inspection.pk %}" alt="Preview captured for this inspection">
+          {% else %}
+          <p>No image available</p>
+          {% endif %}
+        </div>
+        <p class="decision" data-result="{{ inspection.decision }}">{{ inspection.decision }}</p>
+        <dl>
+          <div><dt>Inspection ID</dt><dd>{{ inspection.pk }}</dd></div>
+          <div><dt>Inspected (UTC)</dt><dd>{{ inspection.created_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
+          <div><dt>Source image</dt><dd>{{ inspection.image_reference|default:"—" }}</dd></div>
+          <div><dt>Source SHA-256</dt><dd>{{ inspection.image_sha256|default:"—" }}</dd></div>
+          <div><dt>Model SHA-256</dt><dd>{{ inspection.model_version|default:"—" }}</dd></div>
+          <div><dt>Score / threshold</dt><dd>{{ inspection.score|default_if_none:"—" }} / {{ inspection.threshold|default_if_none:"—" }}</dd></div>
+          <div><dt>Processing error</dt><dd>{{ inspection.error|default:"—" }}</dd></div>
+          <div><dt>Controller delivery</dt><dd>{{ inspection.delivery.status|default:"Unavailable" }}</dd></div>
+          <div><dt>Message ID</dt><dd>{{ inspection.delivery.id|default:"—" }}</dd></div>
+        </dl>
+      </section>
+      <section class="panel">
+        <h2>Human disposition</h2>
+        {% if conflict %}<p class="form-error" role="alert">A different disposition has already been recorded for this inspection.</p>{% endif %}
+        {% if inspection.review %}
+        <p><strong>{{ inspection.review.get_disposition_display }}</strong></p>
+        <dl>
+          <div><dt>Recorded by</dt><dd>{{ inspection.review.reviewer }}</dd></div>
+          <div><dt>Recorded (UTC)</dt><dd>{{ inspection.review.created_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
+        </dl>
+        <h3>Rationale</h3>
+        <p class="review-note">{{ inspection.review.note }}</p>
+        {% else %}
+        <p>The disposition is recorded alongside the original station decision.</p>
+        <form class="review-form" method="post">
+          {% csrf_token %}
+          {{ form }}
+          <button type="submit">Record disposition</button>
+        </form>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+</body>
+</html>

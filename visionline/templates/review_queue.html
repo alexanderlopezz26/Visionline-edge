@@ -1,0 +1,59 @@
+{% load static tz %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exception review · VisionLine Edge QA</title>
+  <link rel="stylesheet" href="{% static 'station.css' %}">
+</head>
+<body>
+  <main>
+    <header class="page-heading">
+      <h1>Exception review</h1>
+      <a href="/">Back to station</a>
+    </header>
+    <form class="controls" method="get" aria-label="Queue filters">
+      <label for="state-filter">Review state</label>
+      <select id="state-filter" name="state">
+        <option value="open"{% if state_filter == "open" %} selected{% endif %}>Open</option>
+        <option value="reviewed"{% if state_filter == "reviewed" %} selected{% endif %}>Reviewed</option>
+        <option value="all"{% if state_filter == "all" %} selected{% endif %}>All states</option>
+      </select>
+      <label for="decision-filter">Station decision</label>
+      <select id="decision-filter" name="decision">
+        <option value="all"{% if decision_filter == "all" %} selected{% endif %}>FAIL and ERROR</option>
+        <option value="FAIL"{% if decision_filter == "FAIL" %} selected{% endif %}>FAIL</option>
+        <option value="ERROR"{% if decision_filter == "ERROR" %} selected{% endif %}>ERROR</option>
+      </select>
+      <button type="submit">Apply filters</button>
+    </form>
+    <section class="panel" aria-label="Inspection exceptions">
+      {% if inspections %}
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Part</th><th scope="col">Inspected (UTC)</th><th scope="col">Station decision</th><th scope="col">Delivery</th><th scope="col">Review</th></tr></thead>
+        <tbody>
+          {% for item in inspections %}
+          <tr>
+            <td><a href="{% url 'review-detail' item.pk %}">{{ item.part_id }}</a></td>
+            <td>{{ item.created_at|utc|date:"Y-m-d H:i:s" }}</td>
+            <td data-result="{{ item.decision }}">{{ item.decision }}</td>
+            <td>{{ item.delivery.status|default:"Unavailable" }}</td>
+            <td>{{ item.review.get_disposition_display|default:"Open" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <p>No exceptions match these filters.</p>
+      {% endif %}
+      {% if next_before or request.GET.before %}
+      <nav class="pagination" aria-label="Queue pages">
+        {% if request.GET.before %}<a href="{% url 'review-queue' %}{% querystring before=None %}">Newest</a>{% endif %}
+        {% if next_before %}<a href="{% url 'review-queue' %}{% querystring before=next_before %}">Older</a>{% endif %}
+      </nav>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

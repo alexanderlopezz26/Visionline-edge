@@ -21,6 +21,16 @@ Open [the operator station](http://127.0.0.1:8000/) and select **Start replay**.
 
 For an existing local PostgreSQL service, create a non-admin `visionline` login and give it ownership of two new databases named `visionline` and `test_visionline`. Set `VISIONLINE_DB_PORT`, `VISIONLINE_DB_PASSWORD` and `VISIONLINE_SECRET` as environment variables or in the ignored `.env`.
 
+## Review inspection exceptions
+
+When upgrading from v0.1.0, run `manage.py migrate` using the project virtual environment. The new queue includes earlier FAIL and ERROR inspections.
+
+1. Run the synthetic replay and open **Review exceptions (new tab)**. Filter the queue by station decision or review state.
+2. Open a FAIL and compare its saved preview, score, threshold, model reference, and delivery with the evidence available to the reviewer.
+3. Record a disposition, reviewer name or initials, and a short rationale. Find the entry under **Reviewed**. The page preserves the original machine result and the recorded human disposition.
+
+The disposition documents a single investigation on the local workstation. Reviewer names are self-reported. Machine decisions and model evaluation continue to use the frozen baseline and its original results.
+
 ## Tests and benchmark
 
 ```powershell
