@@ -19,6 +19,13 @@ VisionLine is a single-station Django application backed by PostgreSQL. The stat
 
 The simulator persists receiver state beside delivery state and commits them together. A separate controller, multiple stations or autonomous scheduling would require a different transport and execution model.
 
+## Replay run history
+
+- `GET /replays/` lists persisted runs by start time. `GET /replays/<id>/` shows the planned filenames, processed count, inspection decisions and delivery outcomes. Both views paginate at 25 rows.
+- Starting a run writes its UUID, timestamp and planned filenames within the station transaction. Each replay inspection references that run. A stop or completion records an end timestamp in the same transaction as the station transition.
+- Planned filenames reflect the replay snapshot at start. Inspections record checksums for the inputs they actually read. The history distinguishes a stopped run from a complete run and counts its persisted results separately from deliveries.
+- The migration adds a nullable inspection link. Existing records and standalone API submissions remain visible through the original inspection routes. A replay that was already running during the upgrade continues under its original session.
+
 ## Exception review
 
 - `GET /review/` lists unresolved FAIL and ERROR inspections by default. The operator can filter by station decision and review state. Each page contains up to 25 records, newest first by inspection timestamp and UUID. The cursor identifies the last record on the current page, so a new inspection ahead of that cursor leaves subsequent page boundaries stable.

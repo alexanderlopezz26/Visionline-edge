@@ -26,6 +26,9 @@
         <p class="decision" data-result="{{ inspection.decision }}">{{ inspection.decision }}</p>
         <dl>
           <div><dt>Inspection ID</dt><dd>{{ inspection.pk }}</dd></div>
+          {% if inspection.replay_run_id %}
+          <div><dt>Replay run</dt><dd><a href="{% url 'replay-detail' inspection.replay_run_id %}">{{ inspection.replay_run_id }}</a></dd></div>
+          {% endif %}
           <div><dt>Inspected (UTC)</dt><dd>{{ inspection.created_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
           <div><dt>Source image</dt><dd>{{ inspection.image_reference|default:"—" }}</dd></div>
           <div><dt>Source SHA-256</dt><dd>{{ inspection.image_sha256|default:"—" }}</dd></div>

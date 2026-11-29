@@ -28,17 +28,19 @@ def test_operator_replay(live_server, tmp_path, settings):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(live_server.url)
         expect(page.get_by_role("heading", name="VisionLine Edge QA")).to_be_visible()
-        page.get_by_label("Controller scenario").select_option("duplicate")
+        page.get_by_label("Controller scenario").select_option("disconnected")
         page.get_by_role("button", name="Start replay").click()
         expect(page.locator("#decision")).to_have_text("PASS")
-        expect(page.locator("#preview")).to_be_visible()
         page.get_by_role("button", name="Stop replay").click()
         expect(page.locator("#state")).to_have_text("stopped")
+        expect(page.locator("#preview")).to_be_visible()
+        page.get_by_label("Controller scenario").select_option("duplicate")
         page.get_by_role("button", name="Start replay").click()
         expect(page.locator("#state")).to_have_text("complete", timeout=10000)
         expect(page.locator("#decision")).to_have_text("ERROR")
         expect(page.locator("#delivery")).to_contain_text("acknowledged")
         expect(page.get_by_role("cell", name="FAIL", exact=True)).to_have_count(1)
+        station_page = page
         with page.expect_popup() as review_tab:
             page.get_by_role("link", name="Review exceptions (new tab)").click()
         page = review_tab.value
@@ -58,5 +60,28 @@ def test_operator_replay(live_server, tmp_path, settings):
         page.get_by_label("Review state").select_option("reviewed")
         page.get_by_role("button", name="Apply filters").click()
         expect(page.get_by_role("cell", name="False reject", exact=True)).to_be_visible()
+
+        history_link = station_page.get_by_role("link", name="Replay history (new tab)")
+        with station_page.expect_popup() as history_tab:
+            history_link.focus()
+            history_link.press("Enter")
+        history = history_tab.value
+        history.set_viewport_size({"width": 390, "height": 844})
+        older_run = history.get_by_role("row").filter(has=history.get_by_role("cell", name="Stopped", exact=True))
+        older_run.get_by_role("link").click()
+        expect(history.get_by_text("1 / 3", exact=True)).to_be_visible()
+        history.get_by_text("Planned source files").click()
+        expect(history.get_by_role("listitem").filter(has_text="024.png")).to_be_visible()
+        history.get_by_role("link", name="Back to replay history").click()
+        complete = history.get_by_role("row").filter(has=history.get_by_role("cell", name="Complete", exact=True))
+        complete.get_by_role("link").click()
+        history.reload()
+        expect(history.get_by_text("3 / 3", exact=True)).to_be_visible()
+        run_url = history.url
+        failure = history.get_by_role("row").filter(has=history.get_by_role("cell", name="FAIL", exact=True))
+        failure.get_by_role("link").click()
+        expect(history.get_by_text("False reject", exact=True)).to_be_visible()
+        history.get_by_role("link", name=run_url.rstrip("/").split("/")[-1]).click()
+        expect(history).to_have_url(run_url)
         assert errors == []
         browser.close()

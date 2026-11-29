@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from . import controller
 from .dataset import IMAGE_SUFFIXES
-from .models import Delivery, Inspection, Station
+from .models import Delivery, Inspection, ReplayRun, Station
 from .vision import PROTOCOL, Detector, InvalidImage, decision, decode, digest, image_bytes
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ def get_detector():
     return load_model(path, stat.st_mtime_ns, stat.st_size)
 
 
-def inspect(inspection_id, part_id, name):
+def inspect(inspection_id, part_id, name, *, replay_run_id=None):
     started = time.perf_counter_ns()
     fields = {"score": None, "threshold": None, "decision": "ERROR", "protocol": PROTOCOL}
     try:
@@ -80,7 +80,9 @@ def inspect(inspection_id, part_id, name):
             fields["error"] = "inference_failed"
         fields["inference_ms"] = (time.perf_counter_ns() - inference) / 1e6
 
-    record = Inspection.objects.create(id=inspection_id, part_id=part_id, image_reference=name, **fields)
+    record = Inspection.objects.create(
+        id=inspection_id, part_id=part_id, image_reference=name, replay_run_id=replay_run_id, **fields
+    )
     now = timezone.now()
     delivery = Delivery.objects.create(inspection=record, expires_at=now + controller.TTL, next_attempt=now)
     record.latency_ms = (time.perf_counter_ns() - started) / 1e6
@@ -106,6 +108,7 @@ def submit(inspection_id, part_id, name):
 @transaction.atomic
 def command(action, mode=None):
     station = locked_station()
+    previous_state = station.state
     if action == "mode":
         if mode not in controller.MODES:
             raise ValueError("Choose a controller scenario")
@@ -117,6 +120,7 @@ def command(action, mode=None):
         if not station.files:
             raise Conflict("No replay images are available")
         station.state, station.run_id, station.position = "running", uuid.uuid4(), 0
+        ReplayRun.objects.create(id=station.run_id, inputs=station.files)
     elif action == "stop":
         if station.state == "running":
             station.state = "stopped"
@@ -135,12 +139,15 @@ def command(action, mode=None):
                 name = station.files[position]
                 inspection_id = uuid.uuid5(station.run_id, str(position))
                 part_id = f"{station.run_id.hex[:8]}-{position + 1:03d}"
-                _, delivery = inspect(inspection_id, part_id, name)
+                replay_run_id = ReplayRun.objects.filter(pk=station.run_id).values_list("id", flat=True).first()
+                _, delivery = inspect(inspection_id, part_id, name, replay_run_id=replay_run_id)
                 controller.advance(delivery, station.mode, timezone.now())
                 station.position += 1
             if station.position == len(station.files) and not Delivery.objects.filter(status="pending").exists():
                 station.state = "complete"
     else:
         raise ValueError("Unknown station command")
+    if previous_state == "running" and station.state in {"stopped", "complete"}:
+        ReplayRun.objects.filter(pk=station.run_id).update(state=station.state, ended_at=timezone.now())
     station.save()
     return station

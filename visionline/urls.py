@@ -1,9 +1,11 @@
 from django.urls import path
 
-from . import reviews, views
+from . import replays, reviews, views
 
 urlpatterns = [
     path("", views.dashboard),
+    path("replays/", replays.history, name="replay-list"),
+    path("replays/<uuid:key>/", replays.detail, name="replay-detail"),
     path("review/", reviews.queue, name="review-queue"),
     path("review/<uuid:key>/", reviews.detail, name="review-detail"),
     path("api/v1/inspections/", views.inspections),

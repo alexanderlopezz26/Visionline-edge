@@ -21,6 +21,12 @@ Open [the operator station](http://127.0.0.1:8000/) and select **Start replay**.
 
 For an existing local PostgreSQL service, create a non-admin `visionline` login and give it ownership of two new databases named `visionline` and `test_visionline`. Set `VISIONLINE_DB_PORT`, `VISIONLINE_DB_PASSWORD` and `VISIONLINE_SECRET` as environment variables or in the ignored `.env`.
 
+## Trace a replay run
+
+Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history (new tab)** in the station to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review. The station tab continues driving replay.
+
+Run history begins with replays started after this migration. Earlier and standalone inspections remain available through the original inspection API and exception queue.
+
 ## Review inspection exceptions
 
 When upgrading from v0.1.0, run `manage.py migrate` using the project virtual environment. The new queue includes earlier FAIL and ERROR inspections.

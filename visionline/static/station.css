@@ -49,6 +49,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .page-heading { flex-wrap: wrap; margin-bottom: 24px; }
 .page-heading h1 { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .pagination { display: flex; gap: 24px; margin-top: 16px; }
+.replay-manifest { margin-top: 16px; overflow-wrap: anywhere; }
 .review-form { display: grid; gap: 14px; }
 .review-form label { display: block; margin-bottom: 6px; }
 .review-form input, .review-form textarea {

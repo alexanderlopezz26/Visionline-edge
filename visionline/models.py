@@ -14,8 +14,32 @@ class Station(models.Model):
     files = models.JSONField(default=list)
 
 
+class ReplayRun(models.Model):
+    class State(models.TextChoices):
+        RUNNING = "running", "Running"
+        STOPPED = "stopped", "Stopped"
+        COMPLETE = "complete", "Complete"
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    state = models.CharField(max_length=12, choices=State, default=State.RUNNING)
+    inputs = models.JSONField()
+    started_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    ended_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ("-started_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(state="running", ended_at__isnull=True)
+                           | Q(state__in=["complete", "stopped"], ended_at__isnull=False)),
+                name="replay_run_state_matches_end",
+            )
+        ]
+
+
 class Inspection(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    replay_run = models.ForeignKey(ReplayRun, null=True, on_delete=models.PROTECT, related_name="inspections")
     part_id = models.CharField(max_length=100)
     image_reference = models.CharField(max_length=160)
     image_sha256 = models.CharField(max_length=64, blank=True)

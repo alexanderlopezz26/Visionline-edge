@@ -1,0 +1,39 @@
+{% load static tz %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Replay history · VisionLine Edge QA</title>
+  <link rel="stylesheet" href="{% static 'station.css' %}">
+</head>
+<body>
+  <main>
+    <header class="page-heading">
+      <h1>Replay history</h1>
+      <a href="/">Back to station</a>
+    </header>
+    <section class="panel" aria-label="Replay runs">
+      {% if page_obj %}
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Run</th><th scope="col">Started (UTC)</th><th scope="col">Ended (UTC)</th><th scope="col">State</th><th scope="col">Planned</th></tr></thead>
+        <tbody>
+          {% for run in page_obj %}
+          <tr>
+            <td><a href="{% url 'replay-detail' run.pk %}">{{ run.pk }}</a></td>
+            <td>{{ run.started_at|utc|date:"Y-m-d H:i:s" }}</td>
+            <td>{{ run.ended_at|utc|date:"Y-m-d H:i:s"|default:"—" }}</td>
+            <td>{{ run.get_state_display }}</td>
+            <td>{{ run.inputs|length }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <p>No recorded runs yet. Start a replay from the station to create a run.</p>
+      {% endif %}
+      {% include "page_links.html" %}
+    </section>
+  </main>
+</body>
+</html>
