@@ -4,6 +4,7 @@ import uuid
 from django.db.models import Count, Sum
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
@@ -67,6 +68,7 @@ def state(row):
     return {
         "state": row.state, "run_id": row.run_id, "mode": row.mode, "position": row.position,
         "total": len(row.files), "pending": Delivery.objects.filter(status="pending").exists(),
+        "clock": "worker" if station.worker_is_active(row, timezone.now()) else "browser",
         "counts": counts(),
     }
 

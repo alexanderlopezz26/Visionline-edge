@@ -2,6 +2,7 @@ import io
 import logging
 import time
 import uuid
+from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from .vision import PROTOCOL, Detector, InvalidImage, decision, decode, digest, 
 
 logger = logging.getLogger(__name__)
 MAX_BATCH = 500
+WORKER_INTERVAL = timedelta(milliseconds=500)
+WORKER_TIMEOUT = timedelta(seconds=2)
 
 
 class Conflict(ValueError):
@@ -35,6 +38,11 @@ def files():
 
 def locked_station():
     return Station.objects.select_for_update().get_or_create(pk=1)[0]
+
+
+def worker_is_active(station, now):
+    return (station.worker_tick_at is not None
+            and timedelta(0) <= now - station.worker_tick_at < WORKER_TIMEOUT)
 
 
 @lru_cache(maxsize=4)
@@ -106,7 +114,7 @@ def submit(inspection_id, part_id, name):
 
 
 @transaction.atomic
-def command(action, mode=None):
+def command(action, mode=None, *, worker=False):
     station = locked_station()
     previous_state = station.state
     if action == "mode":
@@ -126,6 +134,11 @@ def command(action, mode=None):
             station.state = "stopped"
     elif action == "tick":
         now = timezone.now()
+        if worker_is_active(station, now):
+            if not worker or now - station.worker_tick_at < WORKER_INTERVAL:
+                return station
+        if worker:
+            station.worker_tick_at = now
         pending = list(
             Delivery.objects.filter(status="pending").select_related("inspection")
             .defer("inspection__preview")
@@ -149,5 +162,5 @@ def command(action, mode=None):
         raise ValueError("Unknown station command")
     if previous_state == "running" and station.state in {"stopped", "complete"}:
         ReplayRun.objects.filter(pk=station.run_id).update(state=station.state, ended_at=timezone.now())
-    station.save()
+    station.save(update_fields=["state", "position", "worker_tick_at"] if action == "tick" else None)
     return station

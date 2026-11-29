@@ -12,6 +12,7 @@ class Station(models.Model):
     run_id = models.UUIDField(null=True)
     position = models.PositiveIntegerField(default=0)
     files = models.JSONField(default=list)
+    worker_tick_at = models.DateTimeField(null=True)
 
 
 class ReplayRun(models.Model):

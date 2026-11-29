@@ -1,6 +1,6 @@
 # Architecture
 
-VisionLine is a single-station Django application backed by PostgreSQL. The station browser page calls the same replay API that an integration client uses. The page drives the replay clock every 500 ms while the station runs or has pending deliveries. Closing all station pages pauses replay and retry processing. A subsequent poll expires overdue messages and resumes a running replay. The UI is a loopback-only simulator for a trusted workstation.
+VisionLine is a single-station Django application backed by PostgreSQL. The station browser calls the same replay API that an integration client uses. The foreground `runstation` command can drive replay and pending deliveries while the browser is closed. An open station page supplies the fallback clock. The UI is a loopback-only simulator for a trusted workstation.
 
 ## Vision and data
 
@@ -15,9 +15,13 @@ VisionLine is a single-station Django application backed by PostgreSQL. The stat
 - `GET /api/v1/station/status/` reports replay state, position, scenario, lifetime counters and pending work. `POST /api/v1/station/commands/` accepts `start`, `stop`, `tick` or `mode` with a scenario. `GET /api/v1/metrics/` aggregates inspection and communication states.
 - Start generates a run UUID. A run UUID and item index determine an inspection UUID. A row lock serializes station mutations. An inspection and its unique delivery record are created in one transaction. The simulator uses the delivery UUID as both idempotency key and ACK correlation ID.
 - Each attempt records the inspection and message UUIDs, decision and whether it was applied. One delivery can apply a decision at most once. Three attempts, a 450 ms retry interval, and a four-second expiry bound retries. A delayed ACK becomes available after 650 ms from application. An ACK loss can leave a decision applied with a terminal timeout. Disconnection prevents application. Changing to Normal ACK allows a disconnected pending message to retry within its original window.
-- Browser writes use Django CSRF. The documented server bind and application checks restrict requests to loopback. The app stores local previews and event history until the database is retired or managed by the operator. The local architecture assumes one driver of the replay clock during normal operation.
+- Browser writes use Django CSRF. The documented server bind and application checks restrict requests to loopback. The app stores local previews and event history until the database is retired or managed by the operator.
 
-The simulator persists receiver state beside delivery state and commits them together. A separate controller, multiple stations or autonomous scheduling would require a different transport and execution model.
+The simulator persists receiver state beside delivery state and commits them together. A separate controller or multiple stations would require a different transport and execution model.
+
+## Station clock
+
+The station row lock arbitrates worker and browser ticks. Each accepted worker tick updates its heartbeat in the same transaction as the replay and delivery state. Worker ticks are spaced at least 500 ms apart and browser ticks return the current state while the heartbeat is younger than two seconds. After expiry, a browser can resume ticking. The same command can be restarted to resume progress and expire old delivery deadlines. Both terminals must share the station configuration and the same local PostgreSQL database.
 
 ## Replay run history
 
@@ -29,6 +33,6 @@ The simulator persists receiver state beside delivery state and commits them tog
 ## Exception review
 
 - `GET /review/` lists unresolved FAIL and ERROR inspections by default. The operator can filter by station decision and review state. Each page contains up to 25 records, newest first by inspection timestamp and UUID. The cursor identifies the last record on the current page, so a new inspection ahead of that cursor leaves subsequent page boundaries stable.
-- `GET /review/<id>/` shows the saved preview when available, inspection provenance, processing error, and controller delivery reference. The review opens in a new tab from the station so the station page can keep driving replay.
+- `GET /review/<id>/` shows the saved preview when available, inspection provenance, processing error, and controller delivery reference. The review opens in a new tab from the station.
 - `POST /review/<id>/` accepts a CSRF-protected form with disposition, reviewer label, and rationale. FAIL can be recorded as confirmed defect, false reject, or inconclusive. ERROR can be recorded as technical issue or inconclusive. The label records self-reported attribution on the trusted workstation.
 - The review is a separate one-to-one row linked to the inspection, with a server timestamp. An inspection row lock protects concurrent submissions. A first submission or identical retry redirects to the saved review. A conflicting final disposition returns 409 and displays the recorded review. The original result, score, and controller event remain the authoritative machine record.

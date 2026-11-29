@@ -27,6 +27,7 @@ function render(state, items) {
   node("stop").disabled = state.state !== "running";
   node("scenario").value = state.mode;
   node("progress").textContent = state.position + " / " + state.total;
+  node("clock").textContent = state.clock === "worker" ? "Process clock" : "Browser clock";
   node("counts").textContent = Object.entries(state.counts).map(([key, value]) => value + " " + key).join(" · ");
   const latest = items[0];
   if (!latest) return;
@@ -76,7 +77,8 @@ node("stop").addEventListener("click", () => enqueue("stop"));
 node("scenario").addEventListener("change", (event) => enqueue("mode", event.target.value));
 
 async function poll() {
-  await enqueue(station?.state === "running" || station?.pending ? "tick" : undefined);
+  const needsTick = station?.clock === "browser" && (station.state === "running" || station.pending);
+  await enqueue(needsTick ? "tick" : undefined);
   setTimeout(poll, 500);
 }
 

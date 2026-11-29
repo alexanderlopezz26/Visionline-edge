@@ -21,9 +21,19 @@ Open [the operator station](http://127.0.0.1:8000/) and select **Start replay**.
 
 For an existing local PostgreSQL service, create a non-admin `visionline` login and give it ownership of two new databases named `visionline` and `test_visionline`. Set `VISIONLINE_DB_PORT`, `VISIONLINE_DB_PASSWORD` and `VISIONLINE_SECRET` as environment variables or in the ignored `.env`.
 
+## Keep a replay running without the browser
+
+Apply migrations first. With the station server running, use this command in a second PowerShell terminal at the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py runstation
+```
+
+Use the same database, model and replay directory settings in both terminals. When the station displays **Process clock**, start a replay, close the browser tab, and reopen the station to see the saved progress. The process also handles pending controller retries. Press **Ctrl+C** to stop the process. After its last tick ages out, an open station tab shows **Browser clock** and drives replay as before. Without either clock, progress waits in PostgreSQL. Restarting the command resumes it and expires old delivery deadlines.
+
 ## Trace a replay run
 
-Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history (new tab)** in the station to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review. The station tab continues driving replay.
+Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history (new tab)** in the station to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review.
 
 Run history begins with replays started after this migration. Earlier and standalone inspections remain available through the original inspection API and exception queue.
 
@@ -46,7 +56,7 @@ $env:VISIONLINE_BROWSER = '1'
 & $python manage.py benchmark artifacts/system-demo-report.json --samples 100 --warmup 10
 ```
 
-The browser test uses an installed Microsoft Edge. The benchmark writes inspection and delivery rows to the station database. Close the operator page and finish active deliveries before running it. Use a new report path on subsequent runs. The in-process Django client measures request and database latency and simulator response. The browser's replay interval is 500 ms per step.
+The browser test uses an installed Microsoft Edge. The benchmark writes inspection and delivery rows to the station database. Finish active deliveries, close the operator page, and stop `runstation` before running it. Allow two seconds for the process heartbeat to expire. Use a new report path on subsequent runs. The in-process Django client measures request and database latency and simulator response.
 
 ## MVTec AD bottle
 
@@ -73,7 +83,7 @@ The frozen model scored 0.9444 AUROC on 83 official images. At its calibrated th
 | 1:25–2:05 | Let a normal replay reach the corrupted fixture. Show ERROR with no score or image and the acknowledgement of that ERROR decision. |
 | 2:05–3:00 | Explain the normal-only training and calibration split, the official confusion matrix, and how held-out false negatives differ from processing errors. |
 
-The detector assumes stable lighting and aligned parts. This CPU baseline reports image-level scores. The UI, PostgreSQL and controller simulator run on one workstation. All controller outputs remain simulated. Closing the operator page pauses the browser-driven replay clock. Simulator timeouts measure application-level delivery behavior.
+The detector assumes stable lighting and aligned parts. This CPU baseline reports image-level scores. The UI, foreground clock, PostgreSQL and controller simulator run on one workstation. All controller outputs remain simulated. Simulator timeouts measure application-level delivery behavior.
 
 ## Portfolio notes
 

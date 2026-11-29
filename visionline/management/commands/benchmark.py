@@ -44,6 +44,8 @@ class Command(BaseCommand):
             return post(INSPECTIONS, {"id": str(uuid.uuid4()), "part_id": f"benchmark-{index:04}", "image": name})
 
         state = client.get("/api/v1/station/status/").json()
+        if state["clock"] == "worker":
+            raise CommandError("Stop runstation and wait for the browser clock before benchmarking.")
         if state["state"] == "running" or state["pending"]:
             raise CommandError("Finish the current replay and pending deliveries before benchmarking.")
         inputs = files()

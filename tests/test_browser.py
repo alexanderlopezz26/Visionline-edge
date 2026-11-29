@@ -1,6 +1,12 @@
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from io import StringIO
+from threading import Event
 
 import pytest
+from django.core.management import call_command
+from django.db import connections
 
 from visionline.dataset import freeze, make_demo
 
@@ -85,3 +91,61 @@ def test_operator_replay(live_server, tmp_path, settings):
         expect(history).to_have_url(run_url)
         assert errors == []
         browser.close()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_process_clock_finishes_after_closing_station_tab(live_server, tmp_path, settings, monkeypatch):
+    if os.environ.get("VISIONLINE_BROWSER") != "1":
+        pytest.skip("Set VISIONLINE_BROWSER=1 to run on installed Microsoft Edge")
+    from playwright.sync_api import expect, sync_playwright
+
+    (tmp_path / "01.png").write_bytes(b"invalid capture fixture")
+    settings.REPLAY_ROOT = tmp_path
+    call_command("runstation", "--once", stdout=StringIO())
+    shutdown = Event()
+
+    def interruptible_sleep(seconds):
+        if shutdown.wait(seconds):
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr("visionline.management.commands.runstation.sleep", interruptible_sleep)
+
+    def run_clock():
+        try:
+            call_command("runstation", stdout=StringIO())
+        finally:
+            connections.close_all()
+
+    with sync_playwright() as playwright, ThreadPoolExecutor(max_workers=1) as executor:
+        browser = playwright.chromium.launch(channel="msedge", headless=True)
+        context = browser.new_context()
+        page = context.new_page()
+        status_url = live_server.url + "/api/v1/station/status/"
+        page.goto(live_server.url)
+        page.get_by_label("Controller scenario").select_option("timeout")
+        with page.expect_response(
+            lambda response: response.url.endswith("/station/commands/")
+            and response.request.post_data_json["action"] == "start"
+        ) as started:
+            page.get_by_role("button", name="Start replay").click()
+        assert started.value.json()["state"] == "running"
+        page.close()
+        assert context.request.get(status_url).json()["state"] == "running"
+        worker = executor.submit(run_clock)
+        try:
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                state = context.request.get(status_url).json()
+                if state["state"] == "complete":
+                    break
+                time.sleep(0.1)
+            assert (state["state"], state["position"], state["pending"]) == ("complete", 1, False)
+            reopened = context.new_page()
+            reopened.goto(live_server.url)
+            expect(reopened.locator("#clock")).to_have_text("Process clock")
+            expect(reopened.locator("#decision")).to_have_text("ERROR")
+            expect(reopened.locator("#delivery")).to_contain_text("timeout · 3 attempts")
+        finally:
+            shutdown.set()
+            worker.result(timeout=5)
+            browser.close()
