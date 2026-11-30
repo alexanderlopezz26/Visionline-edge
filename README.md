@@ -8,6 +8,8 @@ The project demonstrates normal-only model calibration, transactional inspection
 
 Use Python 3.15.2, the PostgreSQL 18 binaries, and PowerShell. Run from the repository root. A clean copy can create a dedicated PostgreSQL cluster on loopback. The script creates the `visionline` login, the `visionline` and `test_visionline` databases, and an ignored `.env` for local credentials. If the Windows `py` launcher is unavailable, run the same `-m venv .venv` command with your installed Python 3.15.2 executable.
 
+CPython 3.15.2 on Windows x64 is the verified setup. Django 6.1.3 and NumPy 2.5.5 set a declared minimum of Python 3.12. The pinned dependencies publish wheel tags for CPython 3.12 through 3.15 on Windows x64 and Linux x86-64 with compatible glibc. Runtime testing covers 3.15.2 on Windows. The included PostgreSQL provisioning script is Windows-specific. [Django support matrix](https://docs.djangoproject.com/en/6.1/releases/6.1/#python-compatibility) · [NumPy wheels](https://pypi.org/project/numpy/2.5.5/#files)
+
 ```powershell
 py -3.15 -m venv .venv
 $python = '.\.venv\Scripts\python.exe'
@@ -67,6 +69,10 @@ $env:VISIONLINE_BROWSER = '1'
 ```
 
 The browser test uses an installed Microsoft Edge. The benchmark writes inspection and delivery rows to the station database. Finish active deliveries, close the operator page, and stop `runstation` before running it. Allow two seconds for the process heartbeat to expire. Use a new report path on subsequent runs. The in-process Django client measures request and database latency and simulator response.
+
+## Compare patch scales on synthetic captures
+
+To compare the deployed score with an experimental two-scale score on held-out synthetic captures, run `& $python -m visionline.experiment artifacts/patch-study.json` with a new output path. See the [experiment protocol](docs/evaluation.md#synthetic-patch-scale-experiment).
 
 ## MVTec AD bottle
 

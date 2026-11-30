@@ -44,10 +44,23 @@ def decode(data: bytes, *, resize: bool = True) -> Image.Image:
     return rgb.resize((SIDE, SIDE), Image.Resampling.BILINEAR) if resize else rgb
 
 
-def features(data: bytes) -> np.ndarray:
-    rgb = np.asarray(decode(data), dtype=np.float64) / 255.0
-    patches = rgb.reshape(SIDE // PATCH, PATCH, SIDE // PATCH, PATCH, 3)
+def image_array(data: bytes) -> np.ndarray:
+    return np.asarray(decode(data), dtype=np.float64) / 255.0
+
+
+def patch_features(rgb: np.ndarray, patch_size: int) -> np.ndarray:
+    patches = rgb.reshape(SIDE // patch_size, patch_size, SIDE // patch_size, patch_size, 3)
     return np.concatenate((patches.mean(axis=(1, 3)), patches.std(axis=(1, 3))), axis=-1)
+
+
+def features(data: bytes) -> np.ndarray:
+    return patch_features(image_array(data), PATCH)
+
+
+def patch_score(descriptors: np.ndarray, center: np.ndarray, scale: np.ndarray) -> float:
+    residual = (descriptors - center) / scale
+    patches = np.square(residual).mean(axis=-1).ravel()
+    return float(np.sqrt(np.partition(patches, -4)[-4:].mean()))
 
 
 def decision(score: float | None, threshold: float) -> str:
@@ -64,9 +77,7 @@ class Detector:
     version: str
 
     def score(self, data: bytes) -> float:
-        residual = (features(data) - self.center) / self.scale
-        patches = np.square(residual).mean(axis=-1).ravel()
-        return float(np.sqrt(np.partition(patches, -4)[-4:].mean()))
+        return patch_score(features(data), self.center, self.scale)
 
     @classmethod
     def load(cls, path: Path) -> Detector:

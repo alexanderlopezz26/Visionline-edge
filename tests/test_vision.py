@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 from visionline.dataset import evaluate, freeze, make_demo, rates
+from visionline.experiment import DEFECTS, run
 from visionline.vision import Detector, InvalidImage, decision, decode
 
 
@@ -76,3 +77,16 @@ def test_average_precision_groups_ties_and_excludes_errors():
     assert rates(rows[2:])["average_precision"] is None
     assert rates(rows[1:2])["average_precision"] is None
     assert rates(rows)["recall_all_anomalies"] == pytest.approx(1 / 3)
+
+
+def test_synthetic_patch_experiment_evaluates_the_same_holdout():
+    report = run()
+    assert report["split"] == {"train": 29, "calibration": 7, "test": 36}
+    for name in ("baseline", "multiscale"):
+        result = report[name]
+        assert result["metrics"]["scored_normal"] == 12
+        assert result["metrics"]["scored_anomaly"] == 24
+        assert result["by_defect"].keys() == DEFECTS.keys()
+        assert all(group["scored_anomaly"] == 12 for group in result["by_defect"].values())
+        assert result["inference_ms_p95"] > 0
+        assert result["peak_traced_scoring_bytes"] > 0

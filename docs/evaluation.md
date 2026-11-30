@@ -49,6 +49,27 @@ New reports include `average_precision` and `recall_all_anomalies` overall and b
 
 For a comparative experiment, separate independent inputs by part, batch or acquisition session before training, calibration and testing. Freeze both pipelines and compare them on the same labeled test inputs with paired outcomes, including contamination and small defects where available. Track recall, false negatives, precision, average precision and processing failures alongside CPU timing and peak memory on the same machine. The historical results above preserve the original evaluation.
 
+## Synthetic patch-scale experiment
+
+Run `python -m visionline.experiment artifacts/patch-study.json` with a new report path. The command generates its own fixtures and keeps them separate from MVTec. Both scores fit the same 29 normals and calibrate on the same seven separate normals. Each of 12 held-out synthetic captures is scored unmodified, with a 3 × 3 pixel dark blemish, and with a 12 × 8 pixel lower-contrast region. The resulting 36 inputs share the same generator, and each test trio shares a part. The reported rates describe these fixtures.
+
+The baseline takes the root mean square of the four highest patch distances on the 8 × 8 pixel grid. The candidate also scores 4 × 4 pixel patches from the same decoded image and uses the larger of the two scores. Each model uses the first representable value above its own largest normal calibration score. The candidate remains available through the experiment command.
+
+| Metric | Baseline | Two scales |
+| --- | ---: | ---: |
+| Recall on all anomaly inputs | 2/24 | 6/24 |
+| False negatives | 22/24 | 18/24 |
+| False positives | 1/12 | 3/12 |
+| Precision | 2/3 | 6/9 |
+| Small blemishes detected | 1/12 | 3/12 |
+| Lower-contrast regions detected | 1/12 | 3/12 |
+| AUROC | 0.6007 | 0.5920 |
+| Average precision | 0.7002 | 0.6988 |
+| Scoring p95 | 3.81 ms | 6.51 ms |
+| Peak traced scoring allocations | 850,226 B | 899,687 B |
+
+Both scored all 36 images with zero processing errors on Windows x64 with Python 3.15.2 and NumPy 2.5.5. Timing includes decoding and feature extraction. The separate allocation trace covers allocations visible to `tracemalloc` during scoring, excluding process RSS and fitted model storage. The candidate recovered four additional synthetic cases at its calibrated threshold, flagged two additional normals, and slightly reduced both ranking metrics. The station retains the baseline. A decision to change it requires separate labeled captures representative of the target parts and imaging conditions.
+
 ## Station benchmark
 
 Windows 11 on AMD Ryzen 5 4600H with approximately 15.4 GiB available to the runtime. Python 3.15.2, NumPy 2.5.5, Pillow 13.0.0, Django 6.1.3 and PostgreSQL 18.6. Each run used 10 warm-up requests followed by 100 sequential requests. The bottle benchmark cycled 21 contamination images at 900×900 after the official evaluation. The synthetic run cycled 25 fixtures at 160×160, including the corrupt file.
