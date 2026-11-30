@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VisionLine Edge QA architecture</title>
+<style>
+  :root { color-scheme: dark; font: 1rem/1.55 system-ui, sans-serif; background: #10171b; color: #eef4f5; }
+  main { max-width: 65rem; margin: 2rem auto; padding: 0 1rem; }
+  a { color: #a6edde; }
+  a:focus-visible { outline: 3px solid #ffc492; outline-offset: 4px; }
+  .diagram { overflow-x: auto; }
+  svg { width: 100%; min-width: 39rem; height: auto; }
+  rect { fill: #233239; stroke: #6b858e; }
+  svg a:focus rect { stroke: #ffc492; stroke-width: 4; }
+  text { fill: #eef4f5; font: 17px system-ui, sans-serif; pointer-events: none; }
+  .edge { fill: none; stroke: #a8bac0; stroke-width: 2; marker-end: url(#arrow); }
+  section { margin: 1.5rem 0; }
+</style>
+</head>
+<body><main>
+<h1>VisionLine Edge QA architecture</h1>
+<p>Follow one inspection from a configured image to its saved decision and simulated acknowledgement. Open any diagram node for the corresponding code.</p>
+<div class="diagram">
+<svg viewBox="0 0 850 375" role="group" aria-label="Station inspection and audit flow">
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#a8bac0"/></marker></defs>
+  <path class="edge" d="M221 54 H324 M525 54 H628 M725 82 V146 M628 174 H526 M324 174 H222 M425 202 V266 M125 202 V266"/>
+  <a href="#operator"><rect x="20" y="26" width="200" height="56" rx="8"/><text x="120" y="60" text-anchor="middle">Operator station</text></a>
+  <a href="#api"><rect x="325" y="26" width="200" height="56" rx="8"/><text x="425" y="60" text-anchor="middle">Django API</text></a>
+  <a href="#station"><rect x="630" y="26" width="200" height="56" rx="8"/><text x="730" y="60" text-anchor="middle">Station transaction</text></a>
+  <a href="#detector"><rect x="630" y="146" width="200" height="56" rx="8"/><text x="730" y="180" text-anchor="middle">CPU detector</text></a>
+  <a href="#records"><rect x="325" y="146" width="200" height="56" rx="8"/><text x="425" y="180" text-anchor="middle">PostgreSQL records</text></a>
+  <a href="#controller"><rect x="20" y="146" width="200" height="56" rx="8"/><text x="120" y="180" text-anchor="middle">Simulated controller</text></a>
+  <a href="#clock"><rect x="20" y="266" width="200" height="56" rx="8"/><text x="120" y="300" text-anchor="middle">ACK and retry clock</text></a>
+  <a href="#audit"><rect x="325" y="266" width="200" height="56" rx="8"/><text x="425" y="300" text-anchor="middle">Replay and review</text></a>
+</svg>
+</div>
+<p>The diagram summarizes source relationships. The browser tests exercise single submission, response loss, replay, review and worker recovery with synthetic images.</p>
+<section id="operator"><h2>Operator station</h2><p>Choose an image and part ID, or start a replay. The individual form reuses a request UUID after a lost response. <a href="../visionline/templates/station.html">Template</a> · <a href="../visionline/static/station.js">Browser code</a></p></section>
+<section id="api"><h2>Django API</h2><p>Loopback requests use CSRF for writes. The API validates input shape and lists configured image basenames. <a href="../visionline/urls.py">Routes</a> · <a href="../visionline/views.py">Views and request boundary</a></p></section>
+<section id="station"><h2>Station transaction</h2><p>A row lock serializes replay and manual requests. The station confines source selection to the replay directory, persists a preview and creates an inspection and delivery together. <a href="../visionline/station.py">Station service</a></p></section>
+<section id="detector"><h2>CPU detector</h2><p>Aligned image patches are compared against features learned from training normals. The frozen threshold separates PASS from FAIL. Processing failures produce ERROR. <a href="../visionline/vision.py">Decoder and scoring</a> · <a href="../visionline/dataset.py">Freeze and evaluation</a> · <a href="evaluation.md">Evaluation protocol</a></p></section>
+<section id="records"><h2>PostgreSQL records</h2><p>A replay has many inspections. Each inspection can have one delivery and one human review. An individual inspection has no replay ID. <a href="../visionline/models.py">Data model and constraints</a></p></section>
+<section id="controller"><h2>Simulated controller</h2><p>A delivery ID correlates ACKs and deduplicates application. Retries terminate on acknowledgement, timeout or failure. <a href="../visionline/controller.py">Simulator and delivery transitions</a></p></section>
+<section id="clock"><h2>ACK and retry clock</h2><p>The foreground process updates its heartbeat. The station browser supplies ticks when that heartbeat expires. <a href="../visionline/management/commands/runstation.py">Worker command</a> · <a href="../tests/test_station_clock.py">Clock tests</a></p></section>
+<section id="audit"><h2>Replay and review</h2><p>Replay detail compares decision and unprocessed counts against the planned inputs. Exception review records a disposition alongside the stored machine decision. <a href="../visionline/replays.py">Replay queries</a> · <a href="../visionline/reviews.py">Review workflow</a></p></section>
+<section><h2>Learn by running a synthetic replay</h2><ol>
+  <li>Follow the <a href="../README.md">README</a> and start a synthetic replay.</li>
+  <li>Open the saved run and find its corrupt capture. Follow the link to its exception review.</li>
+  <li>Read the <a href="../tests/test_browser.py">Edge journeys</a> and run <code>python -m pytest --reuse-db</code>. To extend a controller scenario, start with the simulator branches and cover decision application, duplicate handling and terminal status in <a href="../tests/test_station.py">station tests</a>.</li>
+</ol><p>Source SHA-256 values for this map are recorded in the delivery manifest.</p></section>
+</main></body></html>

@@ -4,7 +4,7 @@ VisionLine runs a simulated visual inspection station on Windows. A CPU anomaly 
 
 ## Run from a clean copy
 
-Use Python 3.15.2, the PostgreSQL 18 binaries, and PowerShell. Run from the repository root. A clean copy can create a dedicated PostgreSQL cluster on loopback. The script creates the `visionline` login, the `visionline` and `test_visionline` databases, and an ignored `.env` for local credentials.
+Use Python 3.15.2, the PostgreSQL 18 binaries, and PowerShell. Run from the repository root. A clean copy can create a dedicated PostgreSQL cluster on loopback. The script creates the `visionline` login, the `visionline` and `test_visionline` databases, and an ignored `.env` for local credentials. If the Windows `py` launcher is unavailable, run the same `-m venv .venv` command with your installed Python 3.15.2 executable.
 
 ```powershell
 py -3.15 -m venv .venv
@@ -21,6 +21,12 @@ Open [the operator station](http://127.0.0.1:8000/) and select **Start replay**.
 
 For an existing local PostgreSQL service, create a non-admin `visionline` login and give it ownership of two new databases named `visionline` and `test_visionline`. Set `VISIONLINE_DB_PORT`, `VISIONLINE_DB_PASSWORD` and `VISIONLINE_SECRET` as environment variables or in the ignored `.env`.
 
+## Inspect one image
+
+Open **Inspect one image**, choose a source image, enter its part ID and select **Inspect image**. With the synthetic demo and Normal ACK, try `000.png` and then the corrupt fixture `024.png`. The first produces a PASS and preview. The second records an ERROR with no score. **Inspection record (new tab)** opens the saved result, delivery status and attempt history for that submission. Individual inspections also appear in recent history and lifetime counts.
+
+If the response is interrupted, leave the tab open and retry with the same part ID and image. The station reuses the request UUID and retrieves the existing record if the first submission reached the database. After a confirmed result, another submission starts a new inspection. Close and reopen the panel to refresh the source filenames if the directory changes.
+
 ## Keep a replay running without the browser
 
 Apply migrations first. With the station server running, use this command in a second PowerShell terminal at the repository root.
@@ -35,7 +41,9 @@ Use the same database, model and replay directory settings in both terminals. Wh
 
 Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history (new tab)** in the station to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review.
 
-Run history begins with replays started after this migration. Earlier and standalone inspections remain available through the original inspection API and exception queue.
+Each outcome bar uses the full planned lot as its denominator. An image with a processing error counts under ERROR. Images still waiting or left over when a run stops count under Unprocessed. Run history begins with replays started after the history migration. Earlier and standalone inspections remain available through the original inspection API and exception queue.
+
+Open the [offline architecture map](docs/architecture-map.html) from a local copy for a clickable source walkthrough.
 
 ## Review inspection exceptions
 

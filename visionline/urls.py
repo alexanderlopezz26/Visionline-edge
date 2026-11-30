@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/v1/inspections/<uuid:key>/", views.detail),
     path("api/v1/inspections/<uuid:key>/image/", views.preview, name="inspection-preview"),
     path("api/v1/station/status/", views.status),
+    path("api/v1/station/inputs/", views.inputs),
     path("api/v1/station/commands/", views.commands),
     path("api/v1/metrics/", views.metrics),
 ]

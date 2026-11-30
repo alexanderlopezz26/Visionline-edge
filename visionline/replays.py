@@ -25,10 +25,11 @@ def detail(request, key):
         decisions[group["decision"]] += group["count"]
         deliveries[group["delivery__status"] or "unavailable"] += group["count"]
     page = Paginator(rows.select_related("delivery").defer("preview", "delivery__events"), PAGE_SIZE)
+    processed = sum(decisions.values())
     return render(request, "replay_detail.html", {
         "run": run,
-        "processed": sum(decisions.values()),
-        "decisions": decisions,
+        "processed": processed,
+        "outcomes": {**decisions, "Unprocessed": len(run.inputs) - processed},
         "deliveries": deliveries,
         "page_obj": page.get_page(request.GET.get("page")),
     })

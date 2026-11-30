@@ -12,6 +12,53 @@ from visionline.dataset import freeze, make_demo
 
 
 @pytest.mark.django_db(transaction=True)
+def test_single_image_retries_after_lost_response(live_server, tmp_path, settings):
+    if os.environ.get("VISIONLINE_BROWSER") != "1":
+        pytest.skip("Set VISIONLINE_BROWSER=1 to run on installed Microsoft Edge")
+    from playwright.sync_api import expect, sync_playwright
+
+    settings.REPLAY_ROOT = tmp_path
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", headless=True)
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(live_server.url)
+        panel = page.get_by_text("Inspect one image", exact=True)
+        panel.press("Enter")
+        expect(page.get_by_text("No source images available.")).to_be_visible()
+        panel.press("Enter")
+        (tmp_path / "capture.png").write_bytes(b"unreadable synthetic capture")
+        panel.press("Enter")
+        page.get_by_label("Source image").select_option("capture.png")
+        page.get_by_label("Part ID").fill("QA-17")
+        receipts = []
+
+        def lose_first_response(route):
+            if route.request.method != "POST":
+                route.continue_()
+                return
+            response = route.fetch()
+            receipts.append((response.status, response.json()["id"]))
+            if len(receipts) == 1:
+                route.abort()
+            else:
+                route.fulfill(response=response)
+
+        page.route("**/api/v1/inspections/", lose_first_response)
+        button = page.get_by_role("button", name="Inspect image")
+        button.press("Enter")
+        expect(page.locator("#single-status")).to_contain_text("retry")
+        button.press("Enter")
+        expect(page.locator("#single-status")).to_contain_text("QA-17 · capture.png · ERROR")
+        assert receipts == [(201, receipts[0][1]), (200, receipts[0][1])]
+        with page.expect_popup() as record:
+            page.get_by_role("link", name="Inspection record (new tab)").click()
+        expect(record.value).to_have_url(live_server.url + "/api/v1/inspections/" + receipts[0][1] + "/")
+        record.value.reload()
+        expect(record.value.locator("body")).to_contain_text("QA-17")
+        browser.close()
+
+
+@pytest.mark.django_db(transaction=True)
 def test_operator_replay(live_server, tmp_path, settings):
     if os.environ.get("VISIONLINE_BROWSER") != "1":
         pytest.skip("Set VISIONLINE_BROWSER=1 to run on installed Microsoft Edge")
@@ -76,6 +123,7 @@ def test_operator_replay(live_server, tmp_path, settings):
         older_run = history.get_by_role("row").filter(has=history.get_by_role("cell", name="Stopped", exact=True))
         older_run.get_by_role("link").click()
         expect(history.get_by_text("1 / 3", exact=True)).to_be_visible()
+        expect(history.get_by_label("Unprocessed", exact=True)).to_have_attribute("value", "2")
         history.get_by_text("Planned source files").click()
         expect(history.get_by_role("listitem").filter(has_text="024.png")).to_be_visible()
         history.get_by_role("link", name="Back to replay history").click()
@@ -83,6 +131,8 @@ def test_operator_replay(live_server, tmp_path, settings):
         complete.get_by_role("link").click()
         history.reload()
         expect(history.get_by_text("3 / 3", exact=True)).to_be_visible()
+        expect(history.get_by_label("ERROR", exact=True)).to_have_attribute("value", "1")
+        expect(history.get_by_label("ERROR", exact=True)).to_have_attribute("max", "3")
         run_url = history.url
         failure = history.get_by_role("row").filter(has=history.get_by_role("cell", name="FAIL", exact=True))
         failure.get_by_role("link").click()

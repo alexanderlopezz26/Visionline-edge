@@ -33,6 +33,17 @@
       <a href="{% url 'review-queue' %}" target="_blank" rel="noopener">Review exceptions (new tab)</a>
     </section>
     <p id="notice" role="alert" hidden></p>
+    <details class="panel single-inspection" id="single-panel">
+      <summary>Inspect one image</summary>
+      <p id="catalog-status" role="status"></p>
+      <form id="single-form" class="review-form">
+        <div><label for="single-image">Source image</label><select id="single-image" required disabled></select></div>
+        <div><label for="single-part">Part ID</label><input id="single-part" required maxlength="100"></div>
+        <button id="single-submit" disabled>Inspect image</button>
+      </form>
+      <p id="single-status" role="status"></p>
+      <a id="single-record" hidden target="_blank" rel="noopener">Inspection record (new tab)</a>
+    </details>
     <div class="inspection-grid">
       <section class="panel">
         <h2>Latest inspection</h2>

@@ -82,4 +82,57 @@ async function poll() {
   setTimeout(poll, 500);
 }
 
+const imageSelect = node("single-image");
+const singleStatus = node("single-status");
+let submission;
+let sending = false;
+let catalogVersion = 0;
+
+node("single-panel").addEventListener("toggle", async () => {
+  const version = ++catalogVersion;
+  if (!node("single-panel").open || sending) return;
+  const previous = imageSelect.value;
+  imageSelect.disabled = node("single-submit").disabled = true;
+  try {
+    const {items} = await request("station/inputs/");
+    if (version !== catalogVersion) return;
+    imageSelect.replaceChildren(...items.map(name => new Option(name, name)));
+    if (items.includes(previous)) imageSelect.value = previous;
+    imageSelect.disabled = node("single-submit").disabled = !items.length;
+    node("catalog-status").textContent = items.length ? "" : "No source images available.";
+  } catch (error) {
+    if (version === catalogVersion) {
+      node("catalog-status").textContent = error.message + ". Reopen this panel to try again.";
+    }
+  }
+});
+
+node("single-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (sending || imageSelect.disabled) return;
+  const part_id = node("single-part").value.trim();
+  const image = imageSelect.value;
+  if (!submission || submission.part_id !== part_id || submission.image !== image) {
+    submission = {id: crypto.randomUUID(), part_id, image};
+  }
+  sending = true;
+  node("single-submit").disabled = imageSelect.disabled = node("single-part").disabled = true;
+  node("single-record").hidden = true;
+  singleStatus.textContent = "Inspecting…";
+  try {
+    const record = await request("inspections/", submission);
+    singleStatus.textContent = record.part_id + " · " + record.image_reference + " · " + record.decision
+      + (record.error ? " · " + record.error : "");
+    node("single-record").href = api + "inspections/" + record.id + "/";
+    node("single-record").hidden = false;
+    submission = undefined;
+    enqueue();
+  } catch (error) {
+    singleStatus.textContent = error.message + ". Check the inputs and retry.";
+  } finally {
+    sending = false;
+    node("single-submit").disabled = imageSelect.disabled = node("single-part").disabled = false;
+  }
+});
+
 poll();

@@ -46,6 +46,21 @@ def test_postgres_and_integrity():
         Inspection.objects.create(decision="PASS")
 
 
+def test_input_catalog_matches_standalone_submission(client, settings, tmp_path):
+    settings.REPLAY_ROOT = tmp_path
+    endpoint = API + "station/inputs/"
+    assert client.get(endpoint).json() == {"items": []}
+    for name in ("b.JPG", "a.png", "notes.txt"):
+        (tmp_path / name).touch()
+    (tmp_path / "folder.png").mkdir()
+    assert client.get(endpoint).json() == {"items": ["a.png", "b.JPG"]}
+    (tmp_path / "a.png").unlink()
+    assert submit(client, image="a.png").status_code == 400
+    assert not Inspection.objects.exists()
+    assert client.post(endpoint).status_code == 405
+    assert client.get(endpoint, REMOTE_ADDR="192.0.2.1").status_code == 403
+
+
 def test_idempotency_and_image_trace(client, replay):
     key = uuid.uuid4()
     response = submit(client, key=key)

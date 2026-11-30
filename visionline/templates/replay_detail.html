@@ -22,10 +22,20 @@
           <div><dt>Started (UTC)</dt><dd>{{ run.started_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
           <div><dt>Ended (UTC)</dt><dd>{{ run.ended_at|utc|date:"Y-m-d H:i:s"|default:"—" }}</dd></div>
           <div><dt>Processed / planned</dt><dd>{{ processed }} / {{ run.inputs|length }}</dd></div>
-          {% for decision, count in decisions.items %}
-          <div><dt data-result="{{ decision }}">{{ decision }}</dt><dd>{{ count }}</dd></div>
-          {% endfor %}
         </dl>
+        {% if run.inputs %}
+        <h3>Outcomes per planned image</h3>
+        <div class="outcomes">
+          {% for decision, count in outcomes.items %}
+          <div class="outcome">
+            <label for="outcome-{{ forloop.counter }}" data-result="{{ decision }}">{{ decision }}</label>
+            <meter id="outcome-{{ forloop.counter }}" class="outcome-meter" data-result="{{ decision }}"
+                   min="0" max="{{ run.inputs|length }}" value="{{ count }}">{{ count }}</meter>
+            <span>{{ count }} of {{ run.inputs|length }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
         <details class="replay-manifest">
           <summary>Planned source files</summary>
           <ol>{% for name in run.inputs %}<li>{{ name }}</li>{% endfor %}</ol>

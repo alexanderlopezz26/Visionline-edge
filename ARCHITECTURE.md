@@ -10,6 +10,7 @@ VisionLine is a single-station Django application backed by PostgreSQL. The stat
 
 ## Inspection and controller contract
 
+- `GET /api/v1/station/inputs/` lists up to 500 sorted PNG/JPEG basenames from the configured replay directory. The HMI uses this catalog for individual inspections. A new submission rechecks eligibility and creates a standalone inspection and delivery through the existing API.
 - `POST /api/v1/inspections/` accepts JSON with `id` (UUID idempotency key), `part_id`, and `image` (configured source basename). It returns 201 on creation, 200 for the same request, 409 when the UUID already names different data, and 400 for invalid input.
 - `GET /api/v1/inspections/` returns the latest 30 rows. The detail endpoint `GET /api/v1/inspections/<id>/` includes attempt events. The nested `image/` endpoint returns the persisted PNG preview when available.
 - `GET /api/v1/station/status/` reports replay state, position, scenario, lifetime counters and pending work. `POST /api/v1/station/commands/` accepts `start`, `stop`, `tick` or `mode` with a scenario. `GET /api/v1/metrics/` aggregates inspection and communication states.
@@ -28,6 +29,7 @@ The station row lock arbitrates worker and browser ticks. Each accepted worker t
 - `GET /replays/` lists persisted runs by start time. `GET /replays/<id>/` shows the planned filenames, processed count, inspection decisions and delivery outcomes. Both views paginate at 25 rows.
 - Starting a run writes its UUID, timestamp and planned filenames within the station transaction. Each replay inspection references that run. A stop or completion records an end timestamp in the same transaction as the station transition.
 - Planned filenames reflect the replay snapshot at start. Inspections record checksums for the inputs they actually read. The history distinguishes a stopped run from a complete run and counts its persisted results separately from deliveries.
+- Run detail compares PASS, FAIL, ERROR and unprocessed counts against the planned input total. Unprocessed is planned minus persisted inspections. Controller delivery status and human review remain separate from these machine decision counts.
 - The migration adds a nullable inspection link. Existing records and standalone API submissions remain visible through the original inspection routes. A replay that was already running during the upgrade continues under its original session.
 
 ## Exception review

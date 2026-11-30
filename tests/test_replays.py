@@ -44,11 +44,12 @@ def test_replay_history_keeps_stopped_and_completed_runs_separate(client, settin
     assert partial.context["run"].state == "stopped"
     assert partial.context["run"].ended_at is not None
     assert partial.context["processed"] == 1
+    assert partial.context["outcomes"] == {"PASS": 1, "FAIL": 0, "ERROR": 0, "Unprocessed": 2}
     assert partial.context["run"].inputs == ["000.png", "001.png", "024.png"]
     report = client.get(reverse("replay-detail", args=[complete]))
     assert report.context["run"].state == "complete"
     assert report.context["processed"] == 3
-    assert report.context["decisions"] == {"PASS": 1, "FAIL": 1, "ERROR": 1}
+    assert report.context["outcomes"] == {"PASS": 1, "FAIL": 1, "ERROR": 1, "Unprocessed": 0}
     assert report.context["deliveries"]["acknowledged"] == 3
     assert report.context["run"].inspections.count() == 3
     assert client.get(reverse("replay-detail", args=[uuid.uuid4()])).status_code == 404

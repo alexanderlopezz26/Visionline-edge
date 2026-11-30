@@ -84,6 +84,15 @@ def dashboard(request):
 
 
 @require_GET
+def inputs(request):
+    try:
+        names = station.files()
+    except OSError:
+        return JsonResponse({"error": "The replay directory could not be read"}, status=503)
+    return JsonResponse({"items": names})
+
+
+@require_GET
 def status(request):
     return JsonResponse(state(Station.objects.filter(pk=1).first() or Station()))
 
