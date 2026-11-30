@@ -2,20 +2,54 @@
 
 import argparse
 import csv
+import hashlib
 import json
+import platform
+import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from PIL import __version__ as pillow_version
 
 from .contrast_study import contrast_features, threshold_for
 from .dataset import IMAGE_SUFFIXES, rates, write_json
-from .vision import PATCH, SIDE, Detector, InvalidImage, decision, digest, fit, image_array, image_bytes
+from .vision import MAX_BYTES, PATCH, SIDE, Detector, InvalidImage, decision, digest, fit, image_array
 from .vision import patch_features, patch_score
 
 PROTOCOL = "independent-capture-contrast-v1"
 FIELDS = ("image", "group", "split", "label")
 DEVELOPMENT_SPLITS = {"train", "calibration", "development"}
+THRESHOLD_POLICY = "floor(calibration images / 20); ties at cutoff excluded"
+
+
+def read_capture(path: Path) -> tuple[bytes, str]:
+    with path.open("rb") as source:
+        data = source.read(MAX_BYTES + 1)
+        checksum = hashlib.sha256(data)
+        if len(data) > MAX_BYTES:
+            # Keep the decode limit while fingerprinting the entire readable file.
+            while chunk := source.read(1024 * 1024):
+                checksum.update(chunk)
+    return data, checksum.hexdigest()
+
+
+def provenance() -> dict:
+    directory = Path(__file__).resolve().parent
+    try:
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=directory, stderr=subprocess.DEVNULL,
+            text=True, timeout=2,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        revision = ""
+    return {
+        "repository_head": revision if re.fullmatch(r"[0-9a-f]{40,64}", revision) else None,
+        "source_sha256": {name: digest((directory / name).read_bytes())
+                          for name in ("capture_study.py", "contrast_study.py", "dataset.py", "vision.py")},
+        "versions": {"python": platform.python_version(), "numpy": np.__version__, "pillow": pillow_version},
+    }
 
 
 @dataclass(frozen=True)
@@ -66,8 +100,7 @@ def freeze(root: Path, csv_path: Path, output: Path) -> dict:
     inputs = {split: [] for split in ("train", "calibration")}
     fingerprints = set()
     for capture in captures:
-        data = image_bytes(capture.image)
-        checksum = digest(data)
+        data, checksum = read_capture(capture.image)
         if checksum in fingerprints:
             raise ValueError("Duplicate image content in the development manifest")
         fingerprints.add(checksum)
@@ -86,7 +119,8 @@ def freeze(root: Path, csv_path: Path, output: Path) -> dict:
     combined = [max(a / normalizers[0], b / normalizers[1]) for a, b in zip(color, texture, strict=True)]
     budget = len(calibration) // 20
     artifact = {
-        "protocol": PROTOCOL, "baseline": model, "center": center.tolist(), "scale": scale.tolist(),
+        "protocol": PROTOCOL, "provenance": provenance(), "threshold_policy": THRESHOLD_POLICY,
+        "baseline": model, "center": center.tolist(), "scale": scale.tolist(),
         "normalizers": normalizers, "calibration_fp_budget": budget,
         "thresholds": [threshold_for(color, budget), threshold_for(combined, budget)],
         "counts": {split: sum(capture.split == split for capture in captures)
@@ -123,23 +157,28 @@ def evaluate(root: Path, csv_path: Path, frozen: Path, output: Path) -> dict:
     rows = ([], [])
     for capture in captures:
         try:
-            data = image_bytes(capture.image)
-            rgb = image_array(data)
-        except (OSError, InvalidImage):
+            data, checksum = read_capture(capture.image)
+        except OSError:
             values = (None, None)
         else:
-            checksum = digest(data)
             if checksum in fingerprints:
                 raise ValueError("Duplicate image content in final evaluation")
             fingerprints.add(checksum)
-            color, texture = scores(rgb, baseline, center, scale)
-            values = (color, max(color / normalizers[0], texture / normalizers[1]))
+            try:
+                rgb = image_array(data)
+            except InvalidImage:
+                values = (None, None)
+            else:
+                color, texture = scores(rgb, baseline, center, scale)
+                values = (color, max(color / normalizers[0], texture / normalizers[1]))
         for model_rows, value, threshold in zip(rows, values, thresholds, strict=True):
             model_rows.append({"label": capture.label, "score": value, "decision": decision(value, threshold)})
 
     defects = sorted(labels - {"good"})
     report = {
         "protocol": PROTOCOL, "artifact_sha256": digest(payload),
+        "freeze_provenance": artifact.get("provenance"), "evaluation_provenance": provenance(),
+        "threshold_policy": THRESHOLD_POLICY,
         "calibration_fp_budget": artifact["calibration_fp_budget"], "development_counts": artifact["counts"],
         "final_groups": len({capture.group for capture in captures}),
     }

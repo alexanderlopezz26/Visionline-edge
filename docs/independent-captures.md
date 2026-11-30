@@ -4,6 +4,8 @@ Use this workflow with legally usable images already exported to a local folder.
 
 ## Build two manifests
 
+For a new authorized collection, record lighting, viewing distance and part position at acquisition. Repeat normal captures across the intended range of those conditions. Collect small defects, contamination and low-contrast cases across independent pieces and sessions. Keep every repeat and variant of one physical piece together, and group by session when it creates a stronger dependency. Export images manually before labeling and splitting.
+
 Create `data/development.csv` in UTF-8 with these columns. The names below illustrate the format.
 
 ```csv
@@ -31,4 +33,8 @@ $python = '.\.venv\Scripts\python.exe'
 
 The same normal captures fit both recipes. A common allowance of `floor(calibration images / 20)` false positives sets each cutoff with ties kept below it. The final command scores the same images for both methods. Missing, unreadable, and invalid captures contribute to the respective error denominators. Results include observed false positives, per-defect counts, recall on scored and all anomalies, AUROC, average precision and paired changes. Evaluate writes aggregate results without file paths or group names. Review defect labels before sharing aggregates.
 
-The loader rejects group reuse, path escapes and exact duplicate image content across usable inputs. Review near duplicates, recoded frames and incorrect group assignments manually. The artifact fingerprint identifies the frozen parameters used in the report. Keep the implementation revision and local provenance with the artifact. When the test domain differs from the station, interpret the results as transfer to that domain. This tests recipes fitted on the new development normals. The station retains its original frozen MVTec bottle model.
+The loader rejects group reuse, path escapes and exact duplicates across all fully readable inputs, including invalid images and files larger than the decode limit. An unreadable input has no fingerprint and counts as a processing error. Review near duplicates, recoded frames and incorrect group assignments manually.
+
+Reports record the artifact fingerprint, threshold policy, and separate provenance for freezing and evaluation. Provenance includes Python, NumPy, Pillow, relevant source fingerprints, and the Git HEAD when available. HEAD identifies the checkout reference and source hashes cover working-tree edits. Hashes identify bytes and require a trusted reference for authentication. Existing v1 artifacts can still be evaluated. Their freeze provenance is recorded as null.
+
+When the test domain differs from the station, interpret the results as transfer to that domain. This tests recipes fitted on the new development normals. The station retains its original frozen MVTec bottle model.

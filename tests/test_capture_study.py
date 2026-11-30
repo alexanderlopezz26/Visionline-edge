@@ -46,6 +46,9 @@ def test_normal_cli_freezes_without_labels_and_reports_failed_inputs(study):
     report = json.loads(output.read_bytes())
     assert artifact.read_bytes() == frozen
     assert report["final_groups"] == 2
+    assert report["freeze_provenance"]["versions"]["python"]
+    assert report["freeze_provenance"]["source_sha256"] == report["evaluation_provenance"]["source_sha256"]
+    assert len(report["artifact_sha256"]) == 64
     for method in ("baseline", "candidate"):
         metrics = report[method]["metrics"]
         assert (metrics["n"], metrics["anomaly"], metrics["anomaly_errors"], metrics["scored_anomaly"]) == (3, 2, 1, 1)
@@ -87,3 +90,34 @@ def test_freeze_requires_normal_only_and_disjoint_groups(study):
     with pytest.raises(ValueError, match="group overlaps"):
         freeze(root, dev, artifact)
     assert not artifact.exists()
+
+
+def test_duplicate_invalid_bytes_reject_final_manifest(study):
+    root, dev, final, artifact = study
+    freeze(root, dev, artifact)
+    for name in ("small.png", "missing.png"):
+        (root / name).write_bytes(b"same invalid capture")
+    output = root / "results.json"
+    with pytest.raises(ValueError, match="Duplicate image content"):
+        evaluate(root, final, artifact, output)
+    assert not output.exists()
+
+
+def test_oversized_captures_use_full_digest_and_accept_legacy_artifact(study, monkeypatch):
+    from visionline import capture_study
+
+    root, dev, final, artifact = study
+    freeze(root, dev, artifact)
+    legacy = json.loads(artifact.read_bytes())
+    for key in ("provenance", "threshold_policy"):
+        del legacy[key]
+    artifact.write_text(json.dumps(legacy), encoding="utf-8")
+    monkeypatch.setattr(capture_study, "MAX_BYTES", 16)
+    for name, suffix in (("small.png", b"x"), ("missing.png", b"y")):
+        (root / name).write_bytes(b"a" * 17 + suffix)
+    report = evaluate(root, final, artifact, root / "results.json")
+    assert report["freeze_provenance"] is None
+    assert report["candidate"]["metrics"]["anomaly_errors"] == 2
+    (root / "missing.png").write_bytes((root / "small.png").read_bytes())
+    with pytest.raises(ValueError, match="Duplicate image content"):
+        evaluate(root, final, artifact, root / "duplicate.json")
