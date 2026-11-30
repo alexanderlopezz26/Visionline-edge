@@ -6,6 +6,7 @@ import platform
 import random
 import tarfile
 import time
+from itertools import groupby
 from pathlib import Path
 
 import numpy as np
@@ -86,6 +87,24 @@ def freeze(root: Path, kind: str, output: Path, archive: Path | None = None) -> 
             "model": Detector.load(output).version}
 
 
+def average_precision(positives: list[dict], negatives: list[dict]) -> float | None:
+    if not positives or not negatives:
+        return None
+    ranked = [(row["score"], True) for row in positives]
+    ranked.extend((row["score"], False) for row in negatives)
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    seen = detected = 0
+    area = 0.0
+    # One threshold accepts every image with the same score.
+    for _, group in groupby(ranked, key=lambda item: item[0]):
+        tied = list(group)
+        new_positives = sum(is_anomaly for _, is_anomaly in tied)
+        seen += len(tied)
+        detected += new_positives
+        area += (new_positives / len(positives)) * (detected / seen)
+    return area
+
+
 def rates(rows: list[dict]) -> dict:
     normal = [row for row in rows if row["label"] == "good"]
     defects = [row for row in rows if row["label"] != "good"]
@@ -106,7 +125,9 @@ def rates(rows: list[dict]) -> dict:
         "scored_normal": len(negatives), "scored_anomaly": len(positives),
         "confusion": {"tn": tn, "fp": fp, "fn": fn, "tp": tp},
         "auroc": ratio(wins, len(positives) * len(negatives)),
+        "average_precision": average_precision(positives, negatives),
         "precision": ratio(tp, tp + fp), "recall": ratio(tp, tp + fn),
+        "recall_all_anomalies": ratio(tp, len(defects)),
         "fpr": ratio(fp, fp + tn), "fnr": ratio(fn, fn + tp),
     }
 

@@ -1,4 +1,5 @@
 import io
+import json
 import math
 
 import pytest
@@ -56,3 +57,22 @@ def test_evaluate_counts_identical_corrupt_inputs_as_errors(tmp_path):
     metrics = evaluate(root, model, tmp_path / "report.json")
     assert metrics["scored_normal"] == metrics["scored_anomaly"] == 12
     assert metrics["normal_errors"] == metrics["anomaly_errors"] == 1
+    assert metrics["recall"] == 1
+    assert metrics["recall_all_anomalies"] == pytest.approx(12 / 13)
+    report = json.loads((tmp_path / "report.json").read_bytes())
+    assert report["by_defect"]["defect"]["recall_all_anomalies"] == pytest.approx(12 / 13)
+
+
+def test_average_precision_groups_ties_and_excludes_errors():
+    rows = [
+        {"label": "defect", "decision": "FAIL", "score": 3.0},
+        {"label": "good", "decision": "FAIL", "score": 3.0},
+        {"label": "defect", "decision": "PASS", "score": 1.0},
+        {"label": "defect", "decision": "ERROR", "score": None},
+    ]
+    expected = 0.5 * (1 / 2) + 0.5 * (2 / 3)
+    assert rates(rows)["average_precision"] == pytest.approx(expected)
+    assert rates(list(reversed(rows)))["average_precision"] == pytest.approx(expected)
+    assert rates(rows[2:])["average_precision"] is None
+    assert rates(rows[1:2])["average_precision"] is None
+    assert rates(rows)["recall_all_anomalies"] == pytest.approx(1 / 3)

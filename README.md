@@ -2,6 +2,8 @@
 
 VisionLine runs a simulated visual inspection station on Windows. A CPU anomaly detector learns the appearance of normal parts. The operator replays images through a Django API, reviews individual decisions, and follows each delivery to an in-process controller. PostgreSQL stores the inspection, image fingerprint, model version and communication history.
 
+The project demonstrates normal-only model calibration, transactional inspection records, and ACK correlation across an IT/OT boundary represented by a local simulator. The [portfolio guide in Spanish](PORTFOLIO_GUIDE.md) walks through those decisions and includes interview questions and hands-on exercises.
+
 ## Run from a clean copy
 
 Use Python 3.15.2, the PostgreSQL 18 binaries, and PowerShell. Run from the repository root. A clean copy can create a dedicated PostgreSQL cluster on loopback. The script creates the `visionline` login, the `visionline` and `test_visionline` databases, and an ignored `.env` for local credentials. If the Windows `py` launcher is unavailable, run the same `-m venv .venv` command with your installed Python 3.15.2 executable.

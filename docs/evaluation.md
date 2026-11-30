@@ -41,6 +41,14 @@ The first official run scored all 83 images, with 20 normals and 63 anomalies (7
 
 Contamination accounts for half of the missed anomalies. AUROC reflects ranking over thresholds. The measured recall describes performance at the frozen threshold. The small normal sample and elevated anomaly prevalence limit generalization of the rates and precision. The protocol measures image-level performance.
 
+## Additional metrics for future evaluations
+
+New reports include `average_precision` and `recall_all_anomalies` overall and by defect. Average precision is a non-interpolated summary of the precision–recall curve over scored inputs. Each distinct score adds the precision at that threshold weighted by the increase in recall. Tied scores enter together and the value is null if either scored class is absent. Compare it on the same inputs and report class prevalence. [Average precision definition](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html)
+
+`recall` divides detected anomalies by scored anomalies. `recall_all_anomalies` divides detected anomalies by all labeled anomalies, including processing errors. A model that fails to process difficult inputs can otherwise look stronger when judged only on scored rows. The report retains the two error counts and both class denominators.
+
+For a comparative experiment, separate independent inputs by part, batch or acquisition session before training, calibration and testing. Freeze both pipelines and compare them on the same labeled test inputs with paired outcomes, including contamination and small defects where available. Track recall, false negatives, precision, average precision and processing failures alongside CPU timing and peak memory on the same machine. The historical results above preserve the original evaluation.
+
 ## Station benchmark
 
 Windows 11 on AMD Ryzen 5 4600H with approximately 15.4 GiB available to the runtime. Python 3.15.2, NumPy 2.5.5, Pillow 13.0.0, Django 6.1.3 and PostgreSQL 18.6. Each run used 10 warm-up requests followed by 100 sequential requests. The bottle benchmark cycled 21 contamination images at 900×900 after the official evaluation. The synthetic run cycled 25 fixtures at 160×160, including the corrupt file.
