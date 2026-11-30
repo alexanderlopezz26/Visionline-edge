@@ -74,6 +74,8 @@ The browser test uses an installed Microsoft Edge. The benchmark writes inspecti
 
 To compare the deployed score with an experimental two-scale score on held-out synthetic captures, run `& $python -m visionline.experiment artifacts/patch-study.json` with a new output path. See the [experiment protocol](docs/evaluation.md#synthetic-patch-scale-experiment).
 
+For an independent dataset, use the [local capture workflow](docs/independent-captures.md) to label images by group, freeze the RGB and local-contrast recipes, then evaluate both on the same held-out captures.
+
 ## MVTec AD bottle
 
 Obtain the 148 MB bottle archive from the [MVTec AD publisher](https://www.mvtec.com/research-teaching/datasets/mvtec-ad/downloads). Use the included publisher terms and attribution under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Keep images, trained artifacts and per-image reports local. The synthetic demo runs independently of MVTec.
