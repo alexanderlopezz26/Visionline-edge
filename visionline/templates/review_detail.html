@@ -4,31 +4,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
   <title>{{ inspection.part_id }} · Exception review</title>
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
-  <main>
-    <header class="page-heading">
-      <h1>Review {{ inspection.part_id }}</h1>
-      <a href="{% url 'review-queue' %}">Back to review queue</a>
-    </header>
-    <div class="inspection-grid">
-      <section class="panel">
-        <h2>Inspection evidence</h2>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link" href="/">Station</a>
+      <a class="nav-link" href="{% url 'replay-list' %}">Replay history</a>
+      <a class="nav-link" href="{% url 'review-queue' %}" aria-current="page">Exception review</a>
+    </nav>
+    <span class="product-tag">Local inspection</span>
+  </header>
+  <main class="app-main">
+    <section class="page-heading">
+      <div class="heading-copy">
+        <p class="eyebrow">Quality workflow · Inspection evidence</p>
+        <h1>Review {{ inspection.part_id }}</h1>
+        <p class="page-description">Assess the saved evidence and record a human disposition without changing the machine result.</p>
+      </div>
+      <a class="button button-secondary" href="{% url 'review-queue' %}">Back to review queue</a>
+    </section>
+    <div class="inspection-grid review-detail-grid">
+      <section class="panel evidence-panel">
+        <div class="section-heading"><div><p class="section-kicker">Original result</p><h2>Inspection evidence</h2></div><span class="result-chip" data-result="{{ inspection.decision }}">{{ inspection.decision }}</span></div>
         <div class="image-frame">
           {% if inspection.image_sha256 and inspection.error != "invalid_image" %}
           <img src="{% url 'inspection-preview' inspection.pk %}" alt="Preview captured for this inspection">
           {% else %}
-          <p>No image available</p>
+          <div class="empty-preview"><strong>No image available</strong><span>The source could not be decoded for this record.</span></div>
           {% endif %}
         </div>
-        <p class="decision" data-result="{{ inspection.decision }}">{{ inspection.decision }}</p>
-        <dl>
+        <dl class="detail-list">
           <div><dt>Inspection ID</dt><dd>{{ inspection.pk }}</dd></div>
-          {% if inspection.replay_run_id %}
-          <div><dt>Replay run</dt><dd><a href="{% url 'replay-detail' inspection.replay_run_id %}">{{ inspection.replay_run_id }}</a></dd></div>
-          {% endif %}
+          {% if inspection.replay_run_id %}<div><dt>Replay run</dt><dd><a href="{% url 'replay-detail' inspection.replay_run_id %}" class="text-link">{{ inspection.replay_run_id }}</a></dd></div>{% endif %}
           <div><dt>Inspected (UTC)</dt><dd>{{ inspection.created_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
           <div><dt>Source image</dt><dd>{{ inspection.image_reference|default:"—" }}</dd></div>
           <div><dt>Source SHA-256</dt><dd>{{ inspection.image_sha256|default:"—" }}</dd></div>
@@ -39,27 +50,28 @@
           <div><dt>Message ID</dt><dd>{{ inspection.delivery.id|default:"—" }}</dd></div>
         </dl>
       </section>
-      <section class="panel">
-        <h2>Human disposition</h2>
+      <section class="panel disposition-panel">
+        <div class="section-heading"><div><p class="section-kicker">Human assessment</p><h2>Disposition</h2></div></div>
         {% if conflict %}<p class="form-error" role="alert">A different disposition has already been recorded for this inspection.</p>{% endif %}
         {% if inspection.review %}
-        <p><strong>{{ inspection.review.get_disposition_display }}</strong></p>
-        <dl>
+        <div class="saved-disposition"><strong>{{ inspection.review.get_disposition_display }}</strong><span>Review saved</span></div>
+        <dl class="detail-list">
           <div><dt>Recorded by</dt><dd>{{ inspection.review.reviewer }}</dd></div>
           <div><dt>Recorded (UTC)</dt><dd>{{ inspection.review.created_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
         </dl>
-        <h3>Rationale</h3>
+        <h3 class="subheading">Rationale</h3>
         <p class="review-note">{{ inspection.review.note }}</p>
         {% else %}
-        <p>The disposition is recorded alongside the original station decision.</p>
+        <p class="helper-text">Record the reviewer's conclusion and a short rationale. The automated result remains unchanged.</p>
         <form class="review-form" method="post">
           {% csrf_token %}
           {{ form }}
-          <button type="submit">Record disposition</button>
+          <button class="button button-primary" type="submit">Record disposition</button>
         </form>
         {% endif %}
       </section>
     </div>
+    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Human disposition supplements the machine decision; it does not overwrite it.</span></footer>
   </main>
 </body>
 </html>
