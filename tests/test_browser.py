@@ -76,13 +76,14 @@ def test_operator_replay(live_server, tmp_path, settings):
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(live_server.url)
         expect(page.get_by_role("heading", name="Inspection station")).to_be_visible()
         expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
         expect(page.locator("#progress-meter")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.get_by_label("Controller scenario").select_option("disconnected")
         page.get_by_role("button", name="Start replay").click()
         expect(page.locator("#decision")).to_have_text("PASS")
