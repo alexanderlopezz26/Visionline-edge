@@ -23,10 +23,15 @@ async function request(path, payload) {
 function render(state, items) {
   station = state;
   node("state").textContent = state.state;
+  node("state").closest(".station-state").dataset.state = state.state;
   node("start").disabled = state.state === "running";
   node("stop").disabled = state.state !== "running";
   node("scenario").value = state.mode;
   node("progress").textContent = state.position + " / " + state.total;
+  const progressMeter = node("progress-meter");
+  progressMeter.max = Math.max(state.total, 1);
+  progressMeter.value = Math.min(state.position, progressMeter.max);
+  progressMeter.setAttribute("aria-valuetext", state.position + " of " + state.total + " images processed");
   node("clock").textContent = state.clock === "worker" ? "Process clock" : "Browser clock";
   node("counts").textContent = Object.entries(state.counts).map(([key, value]) => value + " " + key).join(" · ");
   const latest = items[0];
@@ -64,6 +69,8 @@ async function refresh(action, mode) {
   } catch (error) {
     node("notice").textContent = error.message;
     node("notice").hidden = false;
+    node("state").textContent = "Unavailable";
+    node("state").closest(".station-state").dataset.state = "unavailable";
   }
 }
 
