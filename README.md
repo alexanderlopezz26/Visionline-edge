@@ -27,7 +27,7 @@ For an existing local PostgreSQL service, create a non-admin `visionline` login 
 
 ## Inspect one image
 
-Open **Inspect one image**, choose a source image, enter its part ID and select **Inspect image**. With the synthetic demo and Normal ACK, try `000.png` and then the corrupt fixture `024.png`. The first produces a PASS and preview. The second records an ERROR with no score. **Inspection record (new tab)** opens the saved result, delivery status and attempt history for that submission. Individual inspections also appear in recent history and lifetime counts.
+Open **Inspect one image**, choose a source image, enter its part ID and select **Inspect image**. With the synthetic demo and Normal ACK, try `000.png` and then the corrupt fixture `024.png`. The first produces a PASS and preview. The second records an ERROR with no score. **Open inspection record** opens the saved result, delivery status and attempt history for that submission. The station's top navigation keeps replay history and exception review in the same tab. Individual inspections also appear in recent history and lifetime counts.
 
 If the response is interrupted, leave the tab open and retry with the same part ID and image. The station reuses the request UUID and retrieves the existing record if the first submission reached the database. After a confirmed result, another submission starts a new inspection. Close and reopen the panel to refresh the source filenames if the directory changes.
 
@@ -43,7 +43,7 @@ Use the same database, model and replay directory settings in both terminals. Wh
 
 ## Trace a replay run
 
-Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history (new tab)** in the station to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review.
+Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history** from the station's top navigation to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review.
 
 Each outcome bar uses the full planned lot as its denominator. An image with a processing error counts under ERROR. Images still waiting or left over when a run stops count under Unprocessed. Run history begins with replays started after the history migration. Earlier and standalone inspections remain available through the original inspection API and exception queue.
 
@@ -53,7 +53,7 @@ Open the [offline architecture map](docs/architecture-map.html) from a local cop
 
 When upgrading from v0.1.0, run `manage.py migrate` using the project virtual environment. The new queue includes earlier FAIL and ERROR inspections.
 
-1. Run the synthetic replay and open **Review exceptions (new tab)**. Filter the queue by station decision or review state.
+1. Run the synthetic replay and open **Exception review** from the station's top navigation. Filter the queue by station decision or review state.
 2. Open a FAIL and compare its saved preview, score, threshold, model reference, and delivery with the evidence available to the reviewer.
 3. Record a disposition, reviewer name or initials, and a short rationale. Find the entry under **Reviewed**. The page preserves the original machine result and the recorded human disposition.
 
