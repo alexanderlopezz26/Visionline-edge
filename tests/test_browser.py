@@ -51,7 +51,7 @@ def test_single_image_retries_after_lost_response(live_server, tmp_path, setting
         expect(page.locator("#single-status")).to_contain_text("QA-17 · capture.png · ERROR")
         assert receipts == [(201, receipts[0][1]), (200, receipts[0][1])]
         with page.expect_popup() as record:
-            page.get_by_role("link", name="Inspection record (new tab)").click()
+            page.get_by_role("link", name="Open inspection record").click()
         expect(record.value).to_have_url(live_server.url + "/api/v1/inspections/" + receipts[0][1] + "/")
         record.value.reload()
         expect(record.value.locator("body")).to_contain_text("QA-17")
@@ -80,7 +80,9 @@ def test_operator_replay(live_server, tmp_path, settings):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(live_server.url)
-        expect(page.get_by_role("heading", name="VisionLine Edge QA")).to_be_visible()
+        expect(page.get_by_role("heading", name="Inspection station")).to_be_visible()
+        expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
+        expect(page.locator("#progress-meter")).to_be_visible()
         page.get_by_label("Controller scenario").select_option("disconnected")
         page.get_by_role("button", name="Start replay").click()
         expect(page.locator("#decision")).to_have_text("PASS")
@@ -93,11 +95,9 @@ def test_operator_replay(live_server, tmp_path, settings):
         expect(page.locator("#decision")).to_have_text("ERROR")
         expect(page.locator("#delivery")).to_contain_text("acknowledged")
         expect(page.get_by_role("cell", name="FAIL", exact=True)).to_have_count(1)
-        station_page = page
-        with page.expect_popup() as review_tab:
-            page.get_by_role("link", name="Review exceptions (new tab)").click()
-        page = review_tab.value
+        page.get_by_role("link", name="Exception review", exact=True).click()
         page.on("pageerror", lambda error: errors.append(str(error)))
+        expect(page).to_have_url(live_server.url + "/review/")
         expect(page.get_by_role("heading", name="Exception review")).to_be_visible()
         failure = page.get_by_role("row").filter(has=page.get_by_role("cell", name="FAIL", exact=True))
         failure.get_by_role("link").click()
@@ -114,11 +114,11 @@ def test_operator_replay(live_server, tmp_path, settings):
         page.get_by_role("button", name="Apply filters").click()
         expect(page.get_by_role("cell", name="False reject", exact=True)).to_be_visible()
 
-        history_link = station_page.get_by_role("link", name="Replay history (new tab)")
-        with station_page.expect_popup() as history_tab:
-            history_link.focus()
-            history_link.press("Enter")
-        history = history_tab.value
+        page.get_by_role("link", name="Station", exact=True).click()
+        expect(page).to_have_url(live_server.url + "/")
+        page.get_by_role("link", name="Replay history", exact=True).click()
+        expect(page).to_have_url(live_server.url + "/replays/")
+        history = page
         history.set_viewport_size({"width": 390, "height": 844})
         older_run = history.get_by_role("row").filter(has=history.get_by_role("cell", name="Stopped", exact=True))
         older_run.get_by_role("link").click()
