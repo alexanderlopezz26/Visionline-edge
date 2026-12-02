@@ -4,19 +4,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
   <title>Replay run · VisionLine Edge QA</title>
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
-  <main>
-    <header class="page-heading">
-      <h1>Replay run</h1>
-      <a href="{% url 'replay-list' %}">Back to replay history</a>
-    </header>
-    <div class="inspection-grid">
-      <section class="panel">
-        <h2>Run summary</h2>
-        <dl>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link" href="/">Station</a>
+      <a class="nav-link" href="{% url 'replay-list' %}" aria-current="page">Replay history</a>
+      <a class="nav-link" href="{% url 'review-queue' %}">Exception review</a>
+    </nav>
+    <span class="product-tag">Local inspection</span>
+  </header>
+  <main class="app-main">
+    <section class="page-heading">
+      <div class="heading-copy">
+        <p class="eyebrow">Traceability · Run detail</p>
+        <h1>Replay run</h1>
+        <p class="page-description">Review the lot summary, inspection decisions, and simulated controller delivery.</p>
+      </div>
+      <a class="button button-secondary" href="{% url 'replay-list' %}">Back to replay history</a>
+    </section>
+    <div class="inspection-grid replay-detail-grid">
+      <section class="panel detail-card">
+        <div class="section-heading"><div><p class="section-kicker">Run summary</p><h2>Run information</h2></div><span class="state-chip" data-state="{{ run.state }}">{{ run.get_state_display }}</span></div>
+        <dl class="detail-list">
           <div><dt>Run ID</dt><dd>{{ run.pk }}</dd></div>
           <div><dt>State</dt><dd>{{ run.get_state_display }}</dd></div>
           <div><dt>Started (UTC)</dt><dd>{{ run.started_at|utc|date:"Y-m-d H:i:s" }}</dd></div>
@@ -24,13 +38,12 @@
           <div><dt>Processed / planned</dt><dd>{{ processed }} / {{ run.inputs|length }}</dd></div>
         </dl>
         {% if run.inputs %}
-        <h3>Outcomes per planned image</h3>
+        <h3 class="subheading">Outcomes per planned image</h3>
         <div class="outcomes">
           {% for decision, count in outcomes.items %}
           <div class="outcome">
             <label for="outcome-{{ forloop.counter }}" data-result="{{ decision }}">{{ decision }}</label>
-            <meter id="outcome-{{ forloop.counter }}" class="outcome-meter" data-result="{{ decision }}"
-                   min="0" max="{{ run.inputs|length }}" value="{{ count }}">{{ count }}</meter>
+            <meter id="outcome-{{ forloop.counter }}" class="outcome-meter" data-result="{{ decision }}" min="0" max="{{ run.inputs|length }}" value="{{ count }}" aria-label="{{ decision }} outcomes">{{ count }}</meter>
             <span>{{ count }} of {{ run.inputs|length }}</span>
           </div>
           {% endfor %}
@@ -41,45 +54,48 @@
           <ol>{% for name in run.inputs %}<li>{{ name }}</li>{% endfor %}</ol>
         </details>
       </section>
-      <section class="panel">
-        <h2>Controller deliveries</h2>
-        <dl>
+      <section class="panel detail-card">
+        <div class="section-heading"><div><p class="section-kicker">Delivery trace</p><h2>Controller deliveries</h2></div></div>
+        <dl class="detail-list">
           {% for status, count in deliveries.items %}
           <div><dt>{{ status|capfirst }}</dt><dd>{{ count }}</dd></div>
           {% endfor %}
         </dl>
       </section>
     </div>
-    <section class="panel history">
-      <h2>Run inspections</h2>
+    <section class="panel history-panel">
+      <div class="section-heading"><div><p class="section-kicker">Run contents</p><h2>Run inspections</h2></div></div>
       {% if page_obj %}
-      <div class="scroll"><table>
-        <thead><tr><th scope="col">Part</th><th scope="col">Source</th><th scope="col">Decision</th><th scope="col">Delivery</th><th scope="col">Evidence</th></tr></thead>
-        <tbody>
-          {% for item in page_obj %}
-          <tr>
-            <td>{{ item.part_id }}</td>
-            <td>{{ item.image_reference }}</td>
-            <td data-result="{{ item.decision }}">{{ item.decision }}</td>
-            <td>{{ item.delivery.status|default:"Unavailable" }}</td>
-            <td>
-              {% if item.decision == "FAIL" or item.decision == "ERROR" %}
-              <a href="{% url 'review-detail' item.pk %}">Review {{ item.part_id }}</a>
-              {% elif item.image_sha256 and item.error != "invalid_image" %}
-              <a href="{% url 'inspection-preview' item.pk %}">Image for {{ item.part_id }}</a>
-              {% else %}
-              —
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">Part</th><th scope="col">Source</th><th scope="col">Decision</th><th scope="col">Delivery</th><th scope="col">Evidence</th></tr></thead>
+          <tbody>
+            {% for item in page_obj %}
+            <tr>
+              <td>{{ item.part_id }}</td>
+              <td>{{ item.image_reference }}</td>
+              <td><span class="result-chip" data-result="{{ item.decision }}">{{ item.decision }}</span></td>
+              <td>{{ item.delivery.status|default:"Unavailable" }}</td>
+              <td>
+                {% if item.decision == "FAIL" or item.decision == "ERROR" %}
+                <a href="{% url 'review-detail' item.pk %}" class="table-link">Review {{ item.part_id }}</a>
+                {% elif item.image_sha256 and item.error != "invalid_image" %}
+                <a href="{% url 'inspection-preview' item.pk %}" class="table-link">Image for {{ item.part_id }}</a>
+                {% else %}
+                —
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       {% else %}
-      <p>This run has no processed inspections yet.</p>
+      <div class="empty-state"><strong>No inspections in this run</strong><p>No images have been processed for this replay yet.</p></div>
       {% endif %}
       {% include "page_links.html" %}
     </section>
+    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Machine decisions and delivery outcomes are recorded separately.</span></footer>
   </main>
 </body>
 </html>
