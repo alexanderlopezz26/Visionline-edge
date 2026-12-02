@@ -4,56 +4,81 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
   <title>Exception review · VisionLine Edge QA</title>
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
-  <main>
-    <header class="page-heading">
-      <h1>Exception review</h1>
-      <a href="/">Back to station</a>
-    </header>
-    <form class="controls" method="get" aria-label="Queue filters">
-      <label for="state-filter">Review state</label>
-      <select id="state-filter" name="state">
-        <option value="open"{% if state_filter == "open" %} selected{% endif %}>Open</option>
-        <option value="reviewed"{% if state_filter == "reviewed" %} selected{% endif %}>Reviewed</option>
-        <option value="all"{% if state_filter == "all" %} selected{% endif %}>All states</option>
-      </select>
-      <label for="decision-filter">Station decision</label>
-      <select id="decision-filter" name="decision">
-        <option value="all"{% if decision_filter == "all" %} selected{% endif %}>FAIL and ERROR</option>
-        <option value="FAIL"{% if decision_filter == "FAIL" %} selected{% endif %}>FAIL</option>
-        <option value="ERROR"{% if decision_filter == "ERROR" %} selected{% endif %}>ERROR</option>
-      </select>
-      <button type="submit">Apply filters</button>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link" href="/">Station</a>
+      <a class="nav-link" href="{% url 'replay-list' %}">Replay history</a>
+      <a class="nav-link" href="{% url 'review-queue' %}" aria-current="page">Exception review</a>
+    </nav>
+    <span class="product-tag">Local inspection</span>
+  </header>
+  <main class="app-main">
+    <section class="page-heading">
+      <div class="heading-copy">
+        <p class="eyebrow">Quality workflow · Human review</p>
+        <h1>Exception review</h1>
+        <p class="page-description">Investigate failed or unprocessed inspections while preserving the original machine decision.</p>
+      </div>
+      <a class="button button-secondary" href="/">Back to station</a>
+    </section>
+    <form class="panel filter-panel" method="get" aria-label="Queue filters">
+      <div class="section-heading"><div><p class="section-kicker">Refine results</p><h2>Queue filters</h2></div></div>
+      <div class="filter-fields">
+        <div class="field">
+          <label for="state-filter">Review state</label>
+          <select id="state-filter" name="state">
+            <option value="open"{% if state_filter == "open" %} selected{% endif %}>Open</option>
+            <option value="reviewed"{% if state_filter == "reviewed" %} selected{% endif %}>Reviewed</option>
+            <option value="all"{% if state_filter == "all" %} selected{% endif %}>All states</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="decision-filter">Station decision</label>
+          <select id="decision-filter" name="decision">
+            <option value="all"{% if decision_filter == "all" %} selected{% endif %}>FAIL and ERROR</option>
+            <option value="FAIL"{% if decision_filter == "FAIL" %} selected{% endif %}>FAIL</option>
+            <option value="ERROR"{% if decision_filter == "ERROR" %} selected{% endif %}>ERROR</option>
+          </select>
+        </div>
+        <button class="button button-primary" type="submit">Apply filters</button>
+      </div>
     </form>
-    <section class="panel" aria-label="Inspection exceptions">
+    <section class="panel history-panel" aria-label="Inspection exceptions">
+      <div class="section-heading"><div><p class="section-kicker">Review queue</p><h2>Inspection exceptions</h2></div></div>
       {% if inspections %}
-      <div class="scroll"><table>
-        <thead><tr><th scope="col">Part</th><th scope="col">Inspected (UTC)</th><th scope="col">Station decision</th><th scope="col">Delivery</th><th scope="col">Review</th></tr></thead>
-        <tbody>
-          {% for item in inspections %}
-          <tr>
-            <td><a href="{% url 'review-detail' item.pk %}">{{ item.part_id }}</a></td>
-            <td>{{ item.created_at|utc|date:"Y-m-d H:i:s" }}</td>
-            <td data-result="{{ item.decision }}">{{ item.decision }}</td>
-            <td>{{ item.delivery.status|default:"Unavailable" }}</td>
-            <td>{{ item.review.get_disposition_display|default:"Open" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">Part</th><th scope="col">Inspected (UTC)</th><th scope="col">Station decision</th><th scope="col">Delivery</th><th scope="col">Review</th></tr></thead>
+          <tbody>
+            {% for item in inspections %}
+            <tr>
+              <td><a href="{% url 'review-detail' item.pk %}" class="table-link">{{ item.part_id }}</a></td>
+              <td>{{ item.created_at|utc|date:"Y-m-d H:i:s" }}</td>
+              <td><span class="result-chip" data-result="{{ item.decision }}">{{ item.decision }}</span></td>
+              <td>{{ item.delivery.status|default:"Unavailable" }}</td>
+              <td>{{ item.review.get_disposition_display|default:"Open" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       {% else %}
-      <p>No exceptions match these filters.</p>
+      <div class="empty-state"><strong>No exceptions match these filters</strong><p>Try another review state or station decision. The original inspection records remain unchanged.</p></div>
       {% endif %}
       {% if next_before or request.GET.before %}
       <nav class="pagination" aria-label="Queue pages">
-        {% if request.GET.before %}<a href="{% url 'review-queue' %}{% querystring before=None %}">Newest</a>{% endif %}
-        {% if next_before %}<a href="{% url 'review-queue' %}{% querystring before=next_before %}">Older</a>{% endif %}
+        {% if request.GET.before %}<a class="button button-secondary" href="{% url 'review-queue' %}{% querystring before=None %}">Newest</a>{% endif %}
+        {% if next_before %}<a class="button button-secondary" href="{% url 'review-queue' %}{% querystring before=next_before %}">Older</a>{% endif %}
       </nav>
       {% endif %}
     </section>
+    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Human review is stored separately from the automated decision.</span></footer>
   </main>
 </body>
 </html>
