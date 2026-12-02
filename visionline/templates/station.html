@@ -4,59 +4,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VisionLine Edge QA</title>
+  <meta name="theme-color" content="#f4f7fb">
+  <title>VisionLine Edge QA · Inspection station</title>
   <link rel="stylesheet" href="{% static 'station.css' %}">
   <script src="{% static 'station.js' %}" defer></script>
 </head>
 <body>
-  <main>
-    <header>
-      <div><p class="eyebrow">Visual inspection station</p><h1>VisionLine Edge QA</h1></div>
-      <p id="state" class="status" aria-live="polite">Connecting</p>
-    </header>
-    <section class="controls" aria-label="Replay controls">
-      <div class="actions">
-        <button id="start" type="button" disabled>Start replay</button>
-        <button id="stop" type="button" disabled>Stop replay</button>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="VisionLine Edge QA home">
+      <span class="brand-mark" aria-hidden="true">V</span>
+      <span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span>
+    </a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link" href="/" aria-current="page">Station</a>
+      <a class="nav-link" href="{% url 'replay-list' %}">Replay history</a>
+      <a class="nav-link" href="{% url 'review-queue' %}">Exception review</a>
+    </nav>
+    <span class="product-tag">Local inspection</span>
+  </header>
+
+  <main class="app-main">
+    <section class="page-heading">
+      <div class="heading-copy">
+        <p class="eyebrow">Vision inspection · Single station</p>
+        <h1>Inspection station</h1>
+        <p class="page-description">Run a replay, inspect a single capture, and review the latest machine decision.</p>
       </div>
-      <label for="scenario">Controller scenario</label>
-      <select id="scenario">
-        <option value="normal">Normal ACK</option>
-        <option value="delayed">Delayed ACK</option>
-        <option value="timeout">ACK timeout</option>
-        <option value="disconnected">Disconnected</option>
-        <option value="duplicate">Duplicate delivery</option>
-      </select>
-      <span id="progress">0 / 0</span>
-      <span id="clock"></span>
-      <a href="{% url 'replay-list' %}" target="_blank" rel="noopener">Replay history (new tab)</a>
-      <a href="{% url 'review-queue' %}" target="_blank" rel="noopener">Review exceptions (new tab)</a>
+      <div class="station-state" aria-label="Station connection state">
+        <span class="state-mark" aria-hidden="true"></span>
+        <span class="state-copy"><span>Station state</span><strong id="state" aria-live="polite">Connecting</strong></span>
+      </div>
     </section>
-    <p id="notice" role="alert" hidden></p>
+
+    <section class="panel replay-panel" aria-labelledby="replay-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">01 · Run control</p><h2 id="replay-title">Replay control</h2></div>
+        <p class="section-hint">The station clock continues in the background when the process worker is active.</p>
+      </div>
+      <div class="replay-layout">
+        <div class="replay-actions">
+          <div class="actions">
+            <button id="start" class="button button-primary" type="button" disabled>Start replay</button>
+            <button id="stop" class="button button-secondary" type="button" disabled>Stop replay</button>
+          </div>
+          <div class="field scenario-field">
+            <label for="scenario">Controller scenario</label>
+            <select id="scenario">
+              <option value="normal">Normal ACK</option>
+              <option value="delayed">Delayed ACK</option>
+              <option value="timeout">ACK timeout</option>
+              <option value="disconnected">Disconnected</option>
+              <option value="duplicate">Duplicate delivery</option>
+            </select>
+          </div>
+        </div>
+        <div class="run-readout">
+          <div class="readout-top"><span>Replay progress</span><strong id="progress">0 / 0</strong></div>
+          <progress id="progress-meter" value="0" max="1" aria-label="Replay progress">0%</progress>
+          <div class="readout-foot"><span>Station clock</span><strong id="clock">—</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <p id="notice" class="notice" role="alert" hidden></p>
+
     <details class="panel single-inspection" id="single-panel">
-      <summary>Inspect one image</summary>
-      <p id="catalog-status" role="status"></p>
-      <form id="single-form" class="review-form">
-        <div><label for="single-image">Source image</label><select id="single-image" required disabled></select></div>
-        <div><label for="single-part">Part ID</label><input id="single-part" required maxlength="100"></div>
-        <button id="single-submit" disabled>Inspect image</button>
-      </form>
-      <p id="single-status" role="status"></p>
-      <a id="single-record" hidden target="_blank" rel="noopener">Inspection record (new tab)</a>
+      <summary>
+        <span class="summary-mark" aria-hidden="true">+</span>
+        <span><strong>Inspect one image</strong><small>Run a single capture without starting a replay lot.</small></span>
+        <span class="summary-action">Open inspection form</span>
+      </summary>
+      <div class="single-content">
+        <p id="catalog-status" class="helper-text" role="status"></p>
+        <form id="single-form" class="single-form">
+          <div class="field"><label for="single-image">Source image</label><select id="single-image" required disabled></select></div>
+          <div class="field"><label for="single-part">Part ID</label><input id="single-part" required maxlength="100" autocomplete="off" placeholder="e.g. PART-001"></div>
+          <button id="single-submit" class="button button-primary" type="submit" disabled>Inspect image</button>
+        </form>
+        <div class="single-feedback" aria-live="polite">
+          <p id="single-status" class="helper-text" role="status"></p>
+          <a id="single-record" class="text-link" hidden target="_blank" rel="noopener">Open inspection record</a>
+        </div>
+      </div>
     </details>
+
     <div class="inspection-grid">
-      <section class="panel">
-        <h2>Latest inspection</h2>
+      <section class="panel evidence-panel" aria-labelledby="evidence-title">
+        <div class="section-heading">
+          <div><p class="section-kicker">02 · Latest result</p><h2 id="evidence-title">Inspection evidence</h2></div>
+        </div>
         <div class="image-frame">
           <img id="preview" alt="Preview of inspected part" hidden>
-          <p id="preview-empty">No image available</p>
+          <div id="preview-empty" class="empty-preview">
+            <span class="empty-icon" aria-hidden="true">▧</span>
+            <strong>No image available</strong>
+            <span>The latest inspection preview will appear here.</span>
+          </div>
         </div>
       </section>
-      <section class="panel readout">
-        <h2>Decision</h2>
-        <p id="decision" class="decision">—</p>
-        <dl>
-          <div><dt>Part</dt><dd id="part">—</dd></div>
+
+      <section class="panel readout-panel" aria-labelledby="decision-title">
+        <div class="section-heading">
+          <div><p class="section-kicker">03 · Decision</p><h2 id="decision-title">Inspection result</h2></div>
+        </div>
+        <div class="decision-summary">
+          <span class="decision-label">Machine decision</span>
+          <strong id="decision" class="decision" data-result="NONE" aria-live="polite">—</strong>
+        </div>
+        <dl class="detail-list">
+          <div><dt>Part ID</dt><dd id="part">—</dd></div>
           <div><dt>Inspection ID</dt><dd id="record-id">—</dd></div>
           <div><dt>Score / threshold</dt><dd id="score">—</dd></div>
           <div><dt>Inspection latency</dt><dd id="latency">—</dd></div>
@@ -65,13 +121,20 @@
         </dl>
       </section>
     </div>
-    <section class="panel history">
-      <div class="history-header"><h2>Recent inspections</h2><p id="counts">0 PASS · 0 FAIL · 0 ERROR</p></div>
-      <div class="scroll"><table>
-        <thead><tr><th scope="col">Part</th><th scope="col">Decision</th><th scope="col">Score</th><th scope="col">Latency</th><th scope="col">Delivery</th></tr></thead>
-        <tbody id="history"><tr><td colspan="5">No inspections yet</td></tr></tbody>
-      </table></div>
+
+    <section class="panel history-panel" aria-labelledby="history-title">
+      <div class="section-heading history-heading">
+        <div><p class="section-kicker">04 · Traceability</p><h2 id="history-title">Recent inspections</h2></div>
+        <p id="counts" class="count-summary" aria-live="polite">0 PASS · 0 FAIL · 0 ERROR</p>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">Part</th><th scope="col">Decision</th><th scope="col">Score</th><th scope="col">Latency</th><th scope="col">Delivery</th></tr></thead>
+          <tbody id="history"><tr><td colspan="5" class="empty-cell">No inspections yet</td></tr></tbody>
+        </table>
+      </div>
     </section>
+    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Local station · Controller outputs are simulated</span></footer>
   </main>
 </body>
 </html>

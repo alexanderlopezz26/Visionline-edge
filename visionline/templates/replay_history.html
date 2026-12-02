@@ -4,36 +4,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
   <title>Replay history · VisionLine Edge QA</title>
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
-  <main>
-    <header class="page-heading">
-      <h1>Replay history</h1>
-      <a href="/">Back to station</a>
-    </header>
-    <section class="panel" aria-label="Replay runs">
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link" href="/">Station</a>
+      <a class="nav-link" href="{% url 'replay-list' %}" aria-current="page">Replay history</a>
+      <a class="nav-link" href="{% url 'review-queue' %}">Exception review</a>
+    </nav>
+    <span class="product-tag">Local inspection</span>
+  </header>
+  <main class="app-main">
+    <section class="page-heading">
+      <div class="heading-copy">
+        <p class="eyebrow">Traceability · Replay runs</p>
+        <h1>Replay history</h1>
+        <p class="page-description">Review each lot, its planned inputs, processing progress, and controller delivery outcomes.</p>
+      </div>
+      <a class="button button-secondary" href="/">Back to station</a>
+    </section>
+    <section class="panel history-panel" aria-label="Replay runs">
+      <div class="section-heading"><div><p class="section-kicker">Saved runs</p><h2>Recorded replays</h2></div></div>
       {% if page_obj %}
-      <div class="scroll"><table>
-        <thead><tr><th scope="col">Run</th><th scope="col">Started (UTC)</th><th scope="col">Ended (UTC)</th><th scope="col">State</th><th scope="col">Planned</th></tr></thead>
-        <tbody>
-          {% for run in page_obj %}
-          <tr>
-            <td><a href="{% url 'replay-detail' run.pk %}">{{ run.pk }}</a></td>
-            <td>{{ run.started_at|utc|date:"Y-m-d H:i:s" }}</td>
-            <td>{{ run.ended_at|utc|date:"Y-m-d H:i:s"|default:"—" }}</td>
-            <td>{{ run.get_state_display }}</td>
-            <td>{{ run.inputs|length }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">Run</th><th scope="col">Started (UTC)</th><th scope="col">Ended (UTC)</th><th scope="col">State</th><th scope="col">Planned</th></tr></thead>
+          <tbody>
+            {% for run in page_obj %}
+            <tr>
+              <td><a href="{% url 'replay-detail' run.pk %}" class="table-link">{{ run.pk }}</a></td>
+              <td>{{ run.started_at|utc|date:"Y-m-d H:i:s" }}</td>
+              <td>{{ run.ended_at|utc|date:"Y-m-d H:i:s"|default:"—" }}</td>
+              <td><span class="state-chip" data-state="{{ run.state }}">{{ run.get_state_display }}</span></td>
+              <td>{{ run.inputs|length }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       {% else %}
-      <p>No recorded runs yet. Start a replay from the station to create a run.</p>
+      <div class="empty-state"><strong>No replay runs yet</strong><p>Start a replay from the station to create the first traceable run.</p><a href="/">Go to station</a></div>
       {% endif %}
       {% include "page_links.html" %}
     </section>
+    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Replay history is retained in the local PostgreSQL database.</span></footer>
   </main>
 </body>
 </html>
