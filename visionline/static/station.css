@@ -181,10 +181,15 @@ p { line-height: 1.6; }
   background: #9aa7b4;
   box-shadow: 0 0 0 4px #eef2f6;
 }
+.station-state[data-state="running"] .state-mark { background: var(--success); box-shadow: 0 0 0 4px var(--success-soft); }
+.station-state[data-state="stopped"] .state-mark { background: var(--warning); box-shadow: 0 0 0 4px var(--warning-soft); }
+.station-state[data-state="complete"] .state-mark { background: var(--success); box-shadow: 0 0 0 4px var(--success-soft); }
+.station-state[data-state="unavailable"] .state-mark { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-soft); }
+.station-state[data-state="running"] .state-copy strong { color: var(--success); }
+.station-state[data-state="unavailable"] .state-copy strong { color: var(--danger); }
 .state-copy { display: grid; gap: 2px; }
 .state-copy > span { color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
 .state-copy strong { color: var(--ink); font-size: 13px; font-weight: 700; text-transform: capitalize; }
-#state[data-state="running"] + .state-copy strong { color: var(--success); }
 
 .panel {
   min-width: 0;
