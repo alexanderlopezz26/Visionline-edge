@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
     <nav class="primary-nav" aria-label="Primary navigation">
@@ -18,7 +19,7 @@
     </nav>
     <span class="product-tag">Local inspection</span>
   </header>
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     <section class="page-heading">
       <div class="heading-copy">
         <p class="eyebrow">Traceability · Run detail</p>
@@ -66,8 +67,9 @@
     <section class="panel history-panel">
       <div class="section-heading"><div><p class="section-kicker">Run contents</p><h2>Run inspections</h2></div></div>
       {% if page_obj %}
-      <div class="scroll">
+      <div class="scroll" role="region" aria-label="Inspections in this replay run table" tabindex="0">
         <table>
+          <caption class="visually-hidden">Inspections recorded in this replay run, with decision and delivery evidence</caption>
           <thead><tr><th scope="col">Part</th><th scope="col">Source</th><th scope="col">Decision</th><th scope="col">Delivery</th><th scope="col">Evidence</th></tr></thead>
           <tbody>
             {% for item in page_obj %}

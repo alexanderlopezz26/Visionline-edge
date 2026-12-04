@@ -10,6 +10,7 @@
   <script src="{% static 'station.js' %}" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="VisionLine Edge QA home">
       <span class="brand-mark" aria-hidden="true">V</span>
@@ -23,7 +24,7 @@
     <span class="product-tag">Local inspection</span>
   </header>
 
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     <section class="page-heading">
       <div class="heading-copy">
         <p class="eyebrow">Vision inspection · Single station</p>
@@ -77,7 +78,7 @@
       <div class="single-content">
         <p id="catalog-status" class="helper-text" role="status"></p>
         <form id="single-form" class="single-form">
-          <div class="field"><label for="single-image">Source image</label><select id="single-image" required disabled></select></div>
+          <div class="field"><label for="single-image">Source image</label><select id="single-image" aria-describedby="catalog-status" required disabled></select></div>
           <div class="field"><label for="single-part">Part ID</label><input id="single-part" required maxlength="100" autocomplete="off" placeholder="e.g. PART-001"></div>
           <button id="single-submit" class="button button-primary" type="submit" disabled>Inspect image</button>
         </form>
@@ -125,10 +126,11 @@
     <section class="panel history-panel" aria-labelledby="history-title">
       <div class="section-heading history-heading">
         <div><p class="section-kicker">04 · Traceability</p><h2 id="history-title">Recent inspections</h2></div>
-        <p id="counts" class="count-summary" aria-live="polite">0 PASS · 0 FAIL · 0 ERROR</p>
+        <p id="counts" class="count-summary">0 PASS · 0 FAIL · 0 ERROR</p>
       </div>
-      <div class="scroll">
+      <div class="scroll" role="region" aria-label="Recent inspections table" tabindex="0">
         <table>
+          <caption class="visually-hidden">Recent inspections by part, machine decision, score, latency, and controller delivery</caption>
           <thead><tr><th scope="col">Part</th><th scope="col">Decision</th><th scope="col">Score</th><th scope="col">Latency</th><th scope="col">Delivery</th></tr></thead>
           <tbody id="history"><tr><td colspan="5" class="empty-cell">No inspections yet</td></tr></tbody>
         </table>

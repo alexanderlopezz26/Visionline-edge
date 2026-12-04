@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
     <nav class="primary-nav" aria-label="Primary navigation">
@@ -18,7 +19,7 @@
     </nav>
     <span class="product-tag">Local inspection</span>
   </header>
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     <section class="page-heading">
       <div class="heading-copy">
         <p class="eyebrow">Traceability · Replay runs</p>
@@ -30,8 +31,9 @@
     <section class="panel history-panel" aria-label="Replay runs">
       <div class="section-heading"><div><p class="section-kicker">Saved runs</p><h2>Recorded replays</h2></div></div>
       {% if page_obj %}
-      <div class="scroll">
+      <div class="scroll" role="region" aria-label="Recorded replay runs table" tabindex="0">
         <table>
+          <caption class="visually-hidden">Recorded replay runs, start and end times, state, and planned input count</caption>
           <thead><tr><th scope="col">Run</th><th scope="col">Started (UTC)</th><th scope="col">Ended (UTC)</th><th scope="col">State</th><th scope="col">Planned</th></tr></thead>
           <tbody>
             {% for run in page_obj %}

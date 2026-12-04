@@ -11,6 +11,16 @@ from django.db import connections
 from visionline.dataset import freeze, make_demo
 
 
+
+def _launch_browser(playwright):
+    """Use Edge locally and the Playwright-managed Chromium in CI."""
+    channel = os.environ.get("VISIONLINE_BROWSER_CHANNEL", "msedge").strip().lower()
+    options = {"headless": True}
+    if channel not in {"", "bundled", "chromium"}:
+        options["channel"] = channel
+    return playwright.chromium.launch(**options)
+
+
 @pytest.mark.django_db(transaction=True)
 def test_single_image_retries_after_lost_response(live_server, tmp_path, settings):
     if os.environ.get("VISIONLINE_BROWSER") != "1":
@@ -19,10 +29,10 @@ def test_single_image_retries_after_lost_response(live_server, tmp_path, setting
 
     settings.REPLAY_ROOT = tmp_path
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel="msedge", headless=True)
+        browser = _launch_browser(playwright)
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.goto(live_server.url)
-        panel = page.get_by_text("Inspect one image", exact=True)
+        panel = page.locator("#single-panel summary")
         panel.press("Enter")
         expect(page.get_by_text("No source images available.")).to_be_visible()
         panel.press("Enter")
@@ -75,7 +85,7 @@ def test_operator_replay(live_server, tmp_path, settings):
             image.unlink()
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel="msedge", headless=True)
+        browser = _launch_browser(playwright)
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -124,7 +134,7 @@ def test_operator_replay(live_server, tmp_path, settings):
         older_run = history.get_by_role("row").filter(has=history.get_by_role("cell", name="Stopped", exact=True))
         older_run.get_by_role("link").click()
         expect(history.get_by_text("1 / 3", exact=True)).to_be_visible()
-        expect(history.get_by_label("Unprocessed", exact=True)).to_have_attribute("value", "2")
+        expect(history.get_by_role("meter", name="Unprocessed outcomes")).to_have_attribute("value", "2")
         history.get_by_text("Planned source files").click()
         expect(history.get_by_role("listitem").filter(has_text="024.png")).to_be_visible()
         history.get_by_role("link", name="Back to replay history").click()
@@ -132,8 +142,8 @@ def test_operator_replay(live_server, tmp_path, settings):
         complete.get_by_role("link").click()
         history.reload()
         expect(history.get_by_text("3 / 3", exact=True)).to_be_visible()
-        expect(history.get_by_label("ERROR", exact=True)).to_have_attribute("value", "1")
-        expect(history.get_by_label("ERROR", exact=True)).to_have_attribute("max", "3")
+        expect(history.get_by_role("meter", name="ERROR outcomes")).to_have_attribute("value", "1")
+        expect(history.get_by_role("meter", name="ERROR outcomes")).to_have_attribute("max", "3")
         run_url = history.url
         failure = history.get_by_role("row").filter(has=history.get_by_role("cell", name="FAIL", exact=True))
         failure.get_by_role("link").click()
@@ -168,7 +178,7 @@ def test_process_clock_finishes_after_closing_station_tab(live_server, tmp_path,
             connections.close_all()
 
     with sync_playwright() as playwright, ThreadPoolExecutor(max_workers=1) as executor:
-        browser = playwright.chromium.launch(channel="msedge", headless=True)
+        browser = _launch_browser(playwright)
         context = browser.new_context()
         page = context.new_page()
         status_url = live_server.url + "/api/v1/station/status/"
@@ -200,3 +210,34 @@ def test_process_clock_finishes_after_closing_station_tab(live_server, tmp_path,
             shutdown.set()
             worker.result(timeout=5)
             browser.close()
+
+
+
+@pytest.mark.django_db(transaction=True)
+def test_operator_shell_keyboard_responsive_and_dark_mode(live_server):
+    if os.environ.get("VISIONLINE_BROWSER") != "1":
+        pytest.skip("Set VISIONLINE_BROWSER=1 to run the browser acceptance checks")
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = _launch_browser(playwright)
+        page = browser.new_page(viewport={"width": 320, "height": 800})
+        page.goto(live_server.url)
+        page.keyboard.press("Tab")
+        skip_link = page.get_by_role("link", name="Skip to main content")
+        expect(skip_link).to_be_focused()
+        expect(skip_link).to_be_visible()
+        page.keyboard.press("Enter")
+        expect(page.locator("#main-content")).to_be_focused()
+
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+        page.emulate_media(color_scheme="dark")
+        dark_background = page.locator("body").evaluate("(element) => getComputedStyle(element).backgroundColor")
+        assert dark_background == "rgb(16, 25, 35)"
+        page.emulate_media(color_scheme="light")
+        light_background = page.locator("body").evaluate("(element) => getComputedStyle(element).backgroundColor")
+        assert light_background == "rgb(244, 247, 251)"
+        browser.close()

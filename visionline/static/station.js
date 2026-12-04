@@ -15,8 +15,13 @@ async function request(path, payload) {
     body: JSON.stringify(payload),
   } : {};
   const response = await fetch(api + path, options);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Station request failed");
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`Station returned an unreadable response (HTTP ${response.status}). Retry or check the local server.`);
+  }
+  if (!response.ok) throw new Error(result.error || `Station request failed (HTTP ${response.status}).`);
   return result;
 }
 

@@ -59,6 +59,14 @@ When upgrading from v0.1.0, run `manage.py migrate` using the project virtual en
 
 The disposition documents a single investigation on the local workstation. Reviewer names are self-reported. Machine decisions and model evaluation continue to use the frozen baseline and its original results.
 
+## Continuous integration and release process
+
+GitHub Actions runs the reproducible quality gate on pull requests targeting `main` and on pushes to `main`. The workflow provisions a disposable PostgreSQL 18 service, installs the pinned development requirements, checks dependency consistency and Django configuration, validates migrations, compiles the project, installs Playwright-managed Chromium, and runs the complete test suite including browser journeys.
+
+CI uses synthetic fixtures only. It does not download MVTec AD, train a model, access a developer database, or use production credentials. The browser runner uses bundled Chromium in CI; local browser acceptance defaults to Microsoft Edge.
+
+See [CI/CD and source releases](docs/ci-cd.md) for the workflow, security boundaries, and manual release process. Continuous deployment is intentionally disabled: this product is a loopback-only workstation with local PostgreSQL, model artifacts, and operator-selected image inputs, not an approved public or hosted service.
+
 ## Tests and benchmark
 
 ```powershell

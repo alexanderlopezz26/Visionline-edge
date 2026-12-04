@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{% static 'station.css' %}">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
     <nav class="primary-nav" aria-label="Primary navigation">
@@ -18,7 +19,7 @@
     </nav>
     <span class="product-tag">Local inspection</span>
   </header>
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     <section class="page-heading">
       <div class="heading-copy">
         <p class="eyebrow">Quality workflow · Inspection evidence</p>
