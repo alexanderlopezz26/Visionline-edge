@@ -42,3 +42,36 @@ def test_local_database_actions_return_to_the_calling_powershell_session():
     assert "already stopped." in database
     assert "return" in database
     assert "exit 0" not in database
+
+def test_launcher_uses_a_module_for_runtime_validation():
+    launcher = (ROOT / "scripts/open-visionline.ps1").read_text(encoding="utf-8")
+    assert "Arguments @('-m', 'visionline.launch_checks')" in launcher
+    assert "Arguments @('-c'" not in launcher
+
+
+def test_launch_validation_rejects_a_replay_directory_without_images(tmp_path):
+    import pytest
+
+    from visionline.launch_checks import validate_runtime
+
+    with pytest.raises(SystemExit, match="No PNG or JPEG replay images found"):
+        validate_runtime(tmp_path, tmp_path / "model.json")
+
+
+def test_launch_validation_loads_the_model_after_finding_replay_image(tmp_path, monkeypatch):
+    from visionline import launch_checks
+
+    replay_root = tmp_path / "replay"
+    replay_root.mkdir()
+    (replay_root / "000.png").write_bytes(b"synthetic fixture")
+    loaded_models = []
+    monkeypatch.setattr(
+        launch_checks.Detector,
+        "load",
+        lambda model_path: loaded_models.append(model_path),
+    )
+
+    model_path = tmp_path / "model.json"
+    launch_checks.validate_runtime(replay_root, model_path)
+
+    assert loaded_models == [model_path]

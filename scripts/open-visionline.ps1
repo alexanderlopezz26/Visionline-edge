@@ -182,7 +182,7 @@ try {
         }
     }
 
-    Invoke-ProjectPython -Arguments @('-c', 'from visionline.settings import MODEL_PATH, REPLAY_ROOT; from visionline.vision import Detector; files = [p for p in REPLAY_ROOT.iterdir() if p.is_file() and p.suffix.lower() in {".png", ".jpg", ".jpeg"}]; assert files, "No PNG or JPEG replay images found"; Detector.load(MODEL_PATH)')
+    Invoke-ProjectPython -Arguments @('-m', 'visionline.launch_checks')
 
     Write-Host ''
     Write-Host "Opening VisionLine at $url"
