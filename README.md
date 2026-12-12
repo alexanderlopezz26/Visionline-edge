@@ -6,24 +6,24 @@ The project demonstrates normal-only model calibration, transactional inspection
 
 ## Run from a clean copy
 
-Use Python 3.15.2, the PostgreSQL 18 binaries, and PowerShell. Run from the repository root. A clean copy can create a dedicated PostgreSQL cluster on loopback. The script creates the `visionline` login, the `visionline` and `test_visionline` databases, and an ignored `.env` for local credentials. If the Windows `py` launcher is unavailable, run the same `-m venv .venv` command with your installed Python 3.15.2 executable.
+Use Python 3.15.2, PostgreSQL 18 command-line tools and PowerShell 5.1 or later. Run these commands from the repository root. If the Windows py launcher is unavailable, create the virtual environment with your installed Python 3.15 executable.
 
-CPython 3.15.2 on Windows x64 is the verified setup. Django 6.1.3 and NumPy 2.5.5 set a declared minimum of Python 3.12. The pinned dependencies publish wheel tags for CPython 3.12 through 3.15 on Windows x64 and Linux x86-64 with compatible glibc. Runtime testing covers 3.15.2 on Windows. The included PostgreSQL provisioning script is Windows-specific. [Django support matrix](https://docs.djangoproject.com/en/6.1/releases/6.1/#python-compatibility) · [NumPy wheels](https://pypi.org/project/numpy/2.5.5/#files)
+CPython 3.15.2 on Windows x64 is the verified runtime. Django 6.1.3 and NumPy 2.5.5 declare Python 3.12 or later support; runtime testing covers 3.15.2. See the [Django support matrix](https://docs.djangoproject.com/en/6.1/releases/6.1/#python-compatibility) and [NumPy wheels](https://pypi.org/project/numpy/2.5.5/#files).
 
 ```powershell
 py -3.15 -m venv .venv
 $python = '.\.venv\Scripts\python.exe'
 & $python -m pip install --only-binary=:all: -r requirements-dev.txt
-.\scripts\local-db.ps1 Initialize
-& $python manage.py migrate
-& $python -m visionline.dataset demo data/demo
-& $python -m visionline.dataset freeze data/demo artifacts/demo.json --kind synthetic
-& $python manage.py runserver --insecure --noreload 127.0.0.1:8000
+.\ABRIR-VISIONLINE.cmd
 ```
 
-Open [the operator station](http://127.0.0.1:8000/) and select **Start replay**. The 25 generated inputs include normal parts, synthetic defects and one corrupted image. Run the server only on loopback. The `--insecure` development-server flag serves local CSS and JS with Django debug disabled. On subsequent sessions use `.\scripts\local-db.ps1 Start` if PostgreSQL is stopped. Use `Stop` when finished. Supply the same custom `-Port` on later starts if you changed it during initialization.
+The launcher checks the project virtual environment and dependencies, then verifies PostgreSQL before applying migrations. On a clean copy with no existing database configuration, it creates a dedicated PostgreSQL cluster on 127.0.0.1 using port 56387 and stores generated credentials only in the ignored .env. It creates the synthetic demo and frozen model only when both are absent. Existing demo images or model files are never overwritten. If a partial or custom local dataset is present, the launcher stops and explains what is missing rather than replacing it. The clean demo replay has 25 synthetic inputs, including normal parts, defects and one corrupted image.
 
-For an existing local PostgreSQL service, create a non-admin `visionline` login and give it ownership of two new databases named `visionline` and `test_visionline`. Set `VISIONLINE_DB_PORT`, `VISIONLINE_DB_PASSWORD` and `VISIONLINE_SECRET` as environment variables or in the ignored `.env`.
+The Django server binds only to 127.0.0.1:8000, serves local static files with --insecure while DEBUG remains disabled, and opens the station in your default browser after the health check succeeds. Keep the PowerShell window open while using VisionLine. Press Ctrl+C in that window to stop Django. The PostgreSQL service remains running; stop only the project-managed cluster when you are finished with .\scripts\local-db.ps1 -Action Stop. Starting it again is safe when it is already running.
+
+To use an existing PostgreSQL service, create a non-admin visionline login and give it ownership of databases named visionline and test_visionline. Set VISIONLINE_DB_PASSWORD, VISIONLINE_SECRET, and optionally VISIONLINE_DB_PORT in the current PowerShell environment or ignored .env. With an external database configuration present, the launcher will not initialize a second local cluster; it waits for PostgreSQL at 127.0.0.1 on the configured port.
+
+The launcher does not install packages, download datasets, access external hosts, expose the application to a LAN, or connect to a physical controller. Use .\scripts\open-visionline.ps1 -AppPort 8001 to choose a different local web port.
 
 ## Inspect one image
 

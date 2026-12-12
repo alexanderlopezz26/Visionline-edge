@@ -82,3 +82,21 @@ def test_operator_templates_have_skip_links_and_accessible_data_tables():
         html = (root / name).read_text(encoding="utf-8")
         assert '<caption class="visually-hidden">' in html
         assert 'role="region"' in html and 'tabindex="0"' in html
+
+
+def test_interface_copy_uses_separate_fields_not_middle_dot_metadata():
+    root = Path(__file__).resolve().parents[1]
+    files = [
+        *(root / "visionline/templates" / name for name in (
+            "station.html", "replay_history.html", "replay_detail.html",
+            "review_queue.html", "review_detail.html",
+        )),
+        root / "visionline/static/station.js",
+    ]
+    separator = chr(0x00B7)
+    for path in files:
+        assert separator not in path.read_text(encoding="utf-8"), f"Centered-dot separator found in {path.name}"
+
+    station = (root / "visionline/templates/station.html").read_text(encoding="utf-8")
+    for field in ("count-pass", "count-fail", "count-error", "delivery-status", "delivery-attempts"):
+        assert f'id="{field}"' in station

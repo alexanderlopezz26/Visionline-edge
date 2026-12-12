@@ -495,11 +495,47 @@ input::placeholder, textarea::placeholder { color: var(--placeholder); }
 .history-panel { margin-top: 18px; }
 .history-heading { align-items: center; }
 .count-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+.count-item {
+  display: grid;
+  min-width: 42px;
+  gap: 2px;
+}
+.count-item strong {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.15;
+}
+.count-item span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .07em;
+}
+.delivery-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 12px;
+}
+.delivery-status {
+  color: var(--ink);
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.delivery-attempts {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
 }
 .scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 table {

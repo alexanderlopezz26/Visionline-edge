@@ -58,7 +58,7 @@ def test_single_image_retries_after_lost_response(live_server, tmp_path, setting
         button.press("Enter")
         expect(page.locator("#single-status")).to_contain_text("retry")
         button.press("Enter")
-        expect(page.locator("#single-status")).to_contain_text("QA-17 · capture.png · ERROR")
+        expect(page.locator("#single-status")).to_contain_text("Inspection QA-17 was recorded as ERROR using source image capture.png.")
         assert receipts == [(201, receipts[0][1]), (200, receipts[0][1])]
         with page.expect_popup() as record:
             page.get_by_role("link", name="Open inspection record").click()
@@ -205,7 +205,8 @@ def test_process_clock_finishes_after_closing_station_tab(live_server, tmp_path,
             reopened.goto(live_server.url)
             expect(reopened.locator("#clock")).to_have_text("Process clock")
             expect(reopened.locator("#decision")).to_have_text("ERROR")
-            expect(reopened.locator("#delivery")).to_contain_text("timeout · 3 attempts")
+            expect(reopened.locator("#delivery-status")).to_have_text("timeout")
+            expect(reopened.locator("#delivery-attempts")).to_have_text("Attempts: 3")
         finally:
             shutdown.set()
             worker.result(timeout=5)

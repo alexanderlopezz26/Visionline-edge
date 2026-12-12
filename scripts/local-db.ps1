@@ -22,9 +22,26 @@ function Invoke-Postgres {
     }
 }
 
+if (($Action -eq 'Start' -or $Action -eq 'Stop') -and -not (Test-Path -LiteralPath $cluster -PathType Container)) {
+    throw 'No project-local PostgreSQL cluster exists. Initialize it before using Start or Stop.'
+}
+
 if ($Action -eq 'Stop') {
+    & (Join-Path $Bin 'pg_ctl.exe') -D $cluster status *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'The local PostgreSQL cluster is already stopped.'
+        return
+    }
     Invoke-Postgres 'pg_ctl.exe' @('-D', $cluster, '-m', 'fast', '-w', 'stop')
-    exit
+    return
+}
+
+if ($Action -eq 'Start') {
+    & (Join-Path $Bin 'pg_ctl.exe') -D $cluster status *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host 'The local PostgreSQL cluster is already running.'
+        return
+    }
 }
 
 if ($Action -eq 'Initialize') {

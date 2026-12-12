@@ -38,7 +38,9 @@ function render(state, items) {
   progressMeter.value = Math.min(state.position, progressMeter.max);
   progressMeter.setAttribute("aria-valuetext", state.position + " of " + state.total + " images processed");
   node("clock").textContent = state.clock === "worker" ? "Process clock" : "Browser clock";
-  node("counts").textContent = Object.entries(state.counts).map(([key, value]) => value + " " + key).join(" · ");
+  for (const [key, value] of Object.entries(state.counts)) {
+    node("count-" + key.toLowerCase()).textContent = String(value);
+  }
   const latest = items[0];
   if (!latest) return;
   node("decision").textContent = latest.decision;
@@ -47,7 +49,8 @@ function render(state, items) {
   node("record-id").textContent = latest.id;
   node("score").textContent = number(latest.score) + " / " + number(latest.threshold);
   node("latency").textContent = number(latest.latency_ms, 1) + " ms";
-  node("delivery").textContent = latest.delivery.status + " · " + latest.delivery.attempts + " attempts";
+  node("delivery-status").textContent = latest.delivery.status;
+  node("delivery-attempts").textContent = "Attempts: " + latest.delivery.attempts;
   node("error").textContent = latest.error || "—";
   const preview = node("preview");
   preview.hidden = !latest.image_url;
@@ -133,8 +136,9 @@ node("single-form").addEventListener("submit", async event => {
   singleStatus.textContent = "Inspecting…";
   try {
     const record = await request("inspections/", submission);
-    singleStatus.textContent = record.part_id + " · " + record.image_reference + " · " + record.decision
-      + (record.error ? " · " + record.error : "");
+    singleStatus.textContent = "Inspection " + record.part_id + " was recorded as " + record.decision
+      + " using source image " + record.image_reference + "."
+      + (record.error ? " Processing error: " + record.error + "." : "");
     node("single-record").href = api + "inspections/" + record.id + "/";
     node("single-record").hidden = false;
     submission = undefined;

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7fb">
-  <title>VisionLine Edge QA · Inspection station</title>
+  <title>VisionLine Edge QA inspection station</title>
   <link rel="stylesheet" href="{% static 'station.css' %}">
   <script src="{% static 'station.js' %}" defer></script>
 </head>
@@ -27,7 +27,7 @@
   <main id="main-content" class="app-main" tabindex="-1">
     <section class="page-heading">
       <div class="heading-copy">
-        <p class="eyebrow">Vision inspection · Single station</p>
+        <p class="eyebrow">Single-station vision inspection</p>
         <h1>Inspection station</h1>
         <p class="page-description">Run a replay, inspect a single capture, and review the latest machine decision.</p>
       </div>
@@ -39,7 +39,7 @@
 
     <section class="panel replay-panel" aria-labelledby="replay-title">
       <div class="section-heading">
-        <div><p class="section-kicker">01 · Run control</p><h2 id="replay-title">Replay control</h2></div>
+        <div><p class="section-kicker">01 Run control</p><h2 id="replay-title">Replay control</h2></div>
         <p class="section-hint">The station clock continues in the background when the process worker is active.</p>
       </div>
       <div class="replay-layout">
@@ -92,7 +92,7 @@
     <div class="inspection-grid">
       <section class="panel evidence-panel" aria-labelledby="evidence-title">
         <div class="section-heading">
-          <div><p class="section-kicker">02 · Latest result</p><h2 id="evidence-title">Inspection evidence</h2></div>
+          <div><p class="section-kicker">02 Latest result</p><h2 id="evidence-title">Inspection evidence</h2></div>
         </div>
         <div class="image-frame">
           <img id="preview" alt="Preview of inspected part" hidden>
@@ -106,7 +106,7 @@
 
       <section class="panel readout-panel" aria-labelledby="decision-title">
         <div class="section-heading">
-          <div><p class="section-kicker">03 · Decision</p><h2 id="decision-title">Inspection result</h2></div>
+          <div><p class="section-kicker">03 Decision</p><h2 id="decision-title">Inspection result</h2></div>
         </div>
         <div class="decision-summary">
           <span class="decision-label">Machine decision</span>
@@ -117,7 +117,7 @@
           <div><dt>Inspection ID</dt><dd id="record-id">—</dd></div>
           <div><dt>Score / threshold</dt><dd id="score">—</dd></div>
           <div><dt>Inspection latency</dt><dd id="latency">—</dd></div>
-          <div><dt>Controller delivery</dt><dd id="delivery">—</dd></div>
+          <div><dt>Controller delivery</dt><dd id="delivery" class="delivery-detail"><span id="delivery-status" class="delivery-status">—</span><span id="delivery-attempts" class="delivery-attempts"></span></dd></div>
           <div><dt>Processing error</dt><dd id="error">—</dd></div>
         </dl>
       </section>
@@ -125,8 +125,12 @@
 
     <section class="panel history-panel" aria-labelledby="history-title">
       <div class="section-heading history-heading">
-        <div><p class="section-kicker">04 · Traceability</p><h2 id="history-title">Recent inspections</h2></div>
-        <p id="counts" class="count-summary">0 PASS · 0 FAIL · 0 ERROR</p>
+        <div><p class="section-kicker">04 Traceability</p><h2 id="history-title">Recent inspections</h2></div>
+        <div id="counts" class="count-summary" role="group" aria-label="Inspection totals">
+          <span class="count-item"><strong id="count-pass">0</strong><span>PASS</span></span>
+          <span class="count-item"><strong id="count-fail">0</strong><span>FAIL</span></span>
+          <span class="count-item"><strong id="count-error">0</strong><span>ERROR</span></span>
+        </div>
       </div>
       <div class="scroll" role="region" aria-label="Recent inspections table" tabindex="0">
         <table>
@@ -136,7 +140,7 @@
         </table>
       </div>
     </section>
-    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Local station · Controller outputs are simulated</span></footer>
+    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Local workstation</span><span>Controller outputs remain simulated</span></footer>
   </main>
 </body>
 </html>
