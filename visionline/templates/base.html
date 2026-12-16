@@ -1,0 +1,53 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f6f7">
+  <title>{% block title %}VisionLine Edge QA{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'station.css' %}">
+  <script src="{% static 'theme.js' %}"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="VisionLine Edge QA home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V6a2 2 0 0 1 2-2h3"/>
+          <path d="M15 4h3a2 2 0 0 1 2 2v3"/>
+          <path d="M20 15v3a2 2 0 0 1-2 2h-3"/>
+          <path d="M9 20H6a2 2 0 0 1-2-2v-3"/>
+          <circle cx="12" cy="12" r="3.2"/>
+        </svg>
+      </span>
+      <span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span>
+    </a>
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <a class="nav-link" href="/"{% if nav_active == "station" %} aria-current="page"{% endif %}>Station</a>
+      <a class="nav-link" href="{% url 'replay-list' %}"{% if nav_active == "replays" %} aria-current="page"{% endif %}>Replay history</a>
+      <a class="nav-link" href="{% url 'review-queue' %}"{% if nav_active == "review" %} aria-current="page"{% endif %}>Exception review</a>
+    </nav>
+    <div class="header-utilities">
+      <span id="cluster-health-pill" class="cluster-pill" data-health="checking" aria-live="polite">
+        <span class="cluster-dot" aria-hidden="true"></span>
+        <span id="cluster-health-label">Local cluster</span>
+      </span>
+      <div class="theme-switcher" role="group" aria-label="Color theme">
+        <button type="button" class="theme-btn" data-theme-option="light" aria-pressed="false" title="Light theme">Light</button>
+        <button type="button" class="theme-btn" data-theme-option="dark" aria-pressed="false" title="Dark theme">Dark</button>
+        <button type="button" class="theme-btn" data-theme-option="system" aria-pressed="true" title="Match Windows theme">Auto</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="app-main" tabindex="-1">
+    {% block content %}{% endblock %}
+    <footer class="app-footer">
+      {% block footer %}<span>VisionLine Edge QA</span><span>Local workstation</span><span>Controller outputs remain simulated</span>{% endblock %}
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,9 +1,12 @@
 from django.urls import path
 
-from . import replays, reviews, views
+from . import remote_auth_views, replays, reviews, views
 
 urlpatterns = [
     path("", views.dashboard),
+    path("healthz/", remote_auth_views.healthz, name="healthz"),
+    path("remote-auth/", remote_auth_views.remote_auth, name="remote-auth"),
+    path("remote-auth/logout/", remote_auth_views.remote_logout, name="remote-logout"),
     path("replays/", replays.history, name="replay-list"),
     path("replays/<uuid:key>/", replays.detail, name="replay-detail"),
     path("review/", reviews.queue, name="review-queue"),

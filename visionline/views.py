@@ -9,21 +9,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from . import station
+from .middleware import loopback_only  # noqa: F401
 from .models import Delivery, Inspection, Station
-
-
-def loopback_only(get_response):
-    def middleware(request):
-        if request.META.get("REMOTE_ADDR") not in {"127.0.0.1", "::1"}:
-            return HttpResponse(status=403)
-        response = get_response(request)
-        response["Cache-Control"] = "no-store"
-        response["Content-Security-Policy"] = (
-            "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-        )
-        return response
-
-    return middleware
 
 
 def body(request):
@@ -80,7 +67,7 @@ def error(exc):
 @ensure_csrf_cookie
 @require_GET
 def dashboard(request):
-    return render(request, "station.html")
+    return render(request, "station.html", {"nav_active": "station"})
 
 
 @require_GET

@@ -11,7 +11,7 @@ PAGE_SIZE = 25
 @require_GET
 def history(request):
     page = Paginator(ReplayRun.objects.all(), PAGE_SIZE).get_page(request.GET.get("page"))
-    return render(request, "replay_history.html", {"page_obj": page})
+    return render(request, "replay_history.html", {"page_obj": page, "nav_active": "replays"})
 
 
 @require_GET
@@ -27,6 +27,7 @@ def detail(request, key):
     page = Paginator(rows.select_related("delivery").defer("preview", "delivery__events"), PAGE_SIZE)
     processed = sum(decisions.values())
     return render(request, "replay_detail.html", {
+        "nav_active": "replays",
         "run": run,
         "processed": processed,
         "outcomes": {**decisions, "Unprocessed": len(run.inputs) - processed},
