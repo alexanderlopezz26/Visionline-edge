@@ -216,10 +216,12 @@ def _run_server(args) -> int:
 
     try:
         from django.db import connections
+        # Only retry with exponential backoff when a database profile/password is configured.
+        attempts = 5 if os.environ.get("VISIONLINE_DB_PASSWORD") else 1
         wait_for_cluster_ready(
             layout["root"],
             lambda: connections["default"].ensure_connection(),
-            max_attempts=5,
+            max_attempts=attempts,
             base_delay=0.6,
         )
         call_command("migrate", "--noinput", verbosity=0)

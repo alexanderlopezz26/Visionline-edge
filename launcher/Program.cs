@@ -279,7 +279,7 @@ namespace VisionLine.Launcher
                 string healthUrl = string.Format("http://127.0.0.1:{0}/healthz/", port);
                 bool responded = false;
                 var sw = Stopwatch.StartNew();
-                while (sw.ElapsedMilliseconds < 35000)
+                while (sw.ElapsedMilliseconds < 60000)
                 {
                     if (proc.HasExited) { return 3; }
                     try
