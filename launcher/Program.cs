@@ -297,7 +297,7 @@ namespace VisionLine.Launcher
                     try
                     {
                         var req = (HttpWebRequest)WebRequest.Create(healthUrl);
-                        req.Timeout = 2500;
+                        req.Timeout = 8000;
                         using (var resp = (HttpWebResponse)req.GetResponse())
                         {
                             if ((int)resp.StatusCode == 200)
@@ -336,7 +336,7 @@ namespace VisionLine.Launcher
                 try
                 {
                     var rootReq = (HttpWebRequest)WebRequest.Create(string.Format("http://127.0.0.1:{0}/", port));
-                    rootReq.Timeout = 3000;
+                    rootReq.Timeout = 8000;
                     using (var rootResp = (HttpWebResponse)rootReq.GetResponse())
                     {
                         if ((int)rootResp.StatusCode != 200) { return 5; }
@@ -803,7 +803,7 @@ namespace VisionLine.Launcher
                     try
                     {
                         var req = (HttpWebRequest)WebRequest.Create(healthUrl);
-                        req.Timeout = 2500;
+                        req.Timeout = 8000;
                         using (var resp = (HttpWebResponse)req.GetResponse())
                         {
                             serverUp = true;
