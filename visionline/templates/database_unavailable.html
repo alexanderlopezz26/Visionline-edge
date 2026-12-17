@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Cluster Unavailable for VisionLine Edge QA{% endblock %}
+{% block content %}
+<section class="auth-shell" aria-labelledby="db-down-title">
+  <div class="panel auth-card">
+    <p class="eyebrow">Cluster connection required</p>
+    <h1 id="db-down-title">PostgreSQL cluster unavailable</h1>
+    <p class="page-description">
+      VisionLine could not reach its configured PostgreSQL database. Open the VisionLine desktop launcher or system tray menu to inspect cluster diagnostics, start the managed local cluster, or switch connection profiles.
+    </p>
+    <div class="actions">
+      <a class="button button-primary" href="/">Retry connection</a>
+      <a class="button button-secondary" href="{% url 'healthz' %}">View health JSON</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block footer %}<span>VisionLine Edge QA</span><span>HTTP 503 Service Unavailable</span>{% endblock %}

@@ -38,9 +38,110 @@ class ReplayRun(models.Model):
         ]
 
 
+class PlantProfile(models.Model):
+    class SourceType(models.TextChoices):
+        DIRECTORY_REPLAY = "directory_replay", "Directory replay (recorded images)"
+        STATIC_IMAGE = "static_image", "Static image file"
+        VIDEO_FILE = "video_file", "Recorded video file"
+        USB_CAMERA = "usb_camera", "USB camera (UVC)"
+        RTSP_STREAM = "rtsp_stream", "RTSP camera stream"
+        GIGE_VISION = "gige_vision", "GigE Vision industrial camera"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    plant_name = models.CharField(max_length=80)
+    area_name = models.CharField(max_length=80, blank=True)
+    line_name = models.CharField(max_length=80)
+    station_name = models.CharField(max_length=80)
+    equipment_name = models.CharField(max_length=80, blank=True)
+    camera_name = models.CharField(max_length=80, default="Replay Camera")
+    source_type = models.CharField(
+        max_length=24, choices=SourceType, default=SourceType.DIRECTORY_REPLAY
+    )
+    source_uri = models.CharField(max_length=260, blank=True)
+    camera_params = models.JSONField(default=dict)
+    is_active = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-is_active", "plant_name", "line_name", "station_name")
+
+
+class InspectionRecipe(models.Model):
+    class InspectionType(models.TextChoices):
+        ANOMALY = "anomaly", "Surface & anomaly detection"
+        PRESENCE = "presence", "Presence / absence check"
+        DEFECT_ZONE = "defect_zone", "Zonal defect inspection"
+
+    class RiskProfile(models.TextChoices):
+        HIGH_RECALL = "high_recall", "High recall (minimize missed defects)"
+        BALANCED = "balanced", "Balanced (calibrated threshold)"
+        LOW_FPR = "low_fpr", "Low false reject (minimize false alarms)"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    plant = models.ForeignKey(PlantProfile, on_delete=models.CASCADE, related_name="recipes")
+    name = models.CharField(max_length=100)
+    product_code = models.CharField(max_length=64)
+    inspection_type = models.CharField(
+        max_length=32, choices=InspectionType, default=InspectionType.ANOMALY
+    )
+    zones = models.JSONField(default=list)
+    classes = models.JSONField(default=list)
+    risk_profile = models.CharField(
+        max_length=20, choices=RiskProfile, default=RiskProfile.BALANCED
+    )
+    threshold_override = models.FloatField(null=True, blank=True)
+    plc_dry_run = models.BooleanField(default=True)
+    output_config = models.JSONField(default=dict)
+    is_active = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-is_active", "name", "-updated_at")
+
+
+class ModelVersion(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        VALIDATED = "validated", "Validated"
+        DEPLOYED = "deployed", "Deployed"
+        ARCHIVED = "archived", "Archived"
+        REJECTED = "rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipe = models.ForeignKey(
+        InspectionRecipe, on_delete=models.CASCADE, related_name="model_versions"
+    )
+    version_tag = models.CharField(max_length=48)
+    protocol = models.CharField(max_length=100)
+    artifact_path = models.CharField(max_length=260)
+    artifact_sha256 = models.CharField(max_length=64)
+    dataset_manifest = models.JSONField(default=dict)
+    training_config = models.JSONField(default=dict)
+    metrics = models.JSONField(default=dict)
+    validation_passed = models.BooleanField(default=False)
+    validation_gate = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, choices=Status, default=Status.DRAFT, db_index=True)
+    parent_version = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="derived_versions"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    deployed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+
 class Inspection(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     replay_run = models.ForeignKey(ReplayRun, null=True, on_delete=models.PROTECT, related_name="inspections")
+    recipe = models.ForeignKey(
+        InspectionRecipe, null=True, blank=True, on_delete=models.SET_NULL, related_name="inspections"
+    )
+    model_version_record = models.ForeignKey(
+        ModelVersion, null=True, blank=True, on_delete=models.SET_NULL, related_name="inspections"
+    )
     part_id = models.CharField(max_length=100)
     image_reference = models.CharField(max_length=160)
     image_sha256 = models.CharField(max_length=64, blank=True)
@@ -53,6 +154,7 @@ class Inspection(models.Model):
     error = models.CharField(max_length=32, blank=True)
     inference_ms = models.FloatField(null=True)
     latency_ms = models.FloatField(default=0)
+    telemetry = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

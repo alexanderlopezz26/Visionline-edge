@@ -67,7 +67,7 @@ jobs:
       - name: Parse Windows PowerShell launchers
         shell: pwsh
         run: |
-          $paths = @("scripts/local-db.ps1", "scripts/open-visionline.ps1")
+          $paths = @("scripts/local-db.ps1", "scripts/open-visionline.ps1", "scripts/build_portable_windows.ps1")
           foreach ($path in $paths) {
             $tokens = $null
             $parseErrors = $null
@@ -85,10 +85,72 @@ jobs:
           }
 
       - name: Compile Python source
-        run: python -m compileall -q visionline tests
+        run: python -m compileall -q visionline tests visionline_server.py
 
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
 
       - name: Run complete test suite and browser acceptance
         run: python -m pytest -q
+
+  windows-portable:
+    name: Windows Portable ZIP / x64
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python for wheel download
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.14"
+
+      - name: Build Windows portable ZIP
+        shell: pwsh
+        run: .\scripts\build_portable_windows.ps1 -OutputDirectory dist
+
+      - name: Validate extracted portable ZIP, tray menu, and launcher self-test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Resolve-Path "dist\VisionLine-Portable-Windows-x64.zip"
+          $shaFile = Resolve-Path "dist\VisionLine-Portable-Windows-x64.zip.sha256"
+          $expected = ((Get-Content -LiteralPath $shaFile -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw "SHA-256 mismatch: $expected != $actual" }
+
+          $extractDir = Join-Path $env:RUNNER_TEMP "VisionLine Portable Smoke Test"
+          $dataDir = Join-Path $env:RUNNER_TEMP "VisionLine Portable Data"
+          Expand-Archive -LiteralPath $zip -DestinationPath $extractDir -Force
+          $exe = Join-Path $extractDir "VisionLine-Portable-Windows-x64\VisionLine.exe"
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "VisionLine.exe missing in extracted ZIP." }
+
+          # Synchronous WinExe invocation via Process.Start + WaitForExit
+          $menuProc = [System.Diagnostics.Process]::Start($exe, "--test-menu")
+          $menuProc.WaitForExit()
+          if ($menuProc.ExitCode -ne 0) { throw "Tray menu stress test failed with exit code $($menuProc.ExitCode)." }
+
+          $selfProc = [System.Diagnostics.Process]::Start($exe, "--self-test --data-dir `"$dataDir`"")
+          $selfProc.WaitForExit()
+          if ($selfProc.ExitCode -ne 0) {
+            foreach ($logName in @("visionline-server.log", "self-test-stderr.log", "postgres.log")) {
+              $logPath = Join-Path $dataDir "logs\$logName"
+              if (Test-Path -LiteralPath $logPath -PathType Leaf) {
+                Write-Host "=== $logName ==="
+                Get-Content -LiteralPath $logPath -Tail 80
+              }
+            }
+            throw "Portable launcher --self-test failed with exit code $($selfProc.ExitCode)."
+          }
+
+      - name: Upload portable Windows artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VisionLine-Portable-Windows-x64
+          path: |
+            dist/VisionLine-Portable-Windows-x64.zip
+            dist/VisionLine-Portable-Windows-x64.zip.sha256
+          if-no-files-found: error

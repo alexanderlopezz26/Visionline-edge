@@ -10,10 +10,10 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from . import controller
+from . import controller, plant_ops
 from .dataset import IMAGE_SUFFIXES
 from .models import Delivery, Inspection, ReplayRun, Station
-from .vision import PROTOCOL, Detector, InvalidImage, decision, decode, digest, image_bytes
+from .vision import PROTOCOL, Detector, InvalidImage, decision, decode, digest, effective_threshold, image_bytes
 
 logger = logging.getLogger(__name__)
 MAX_BATCH = 500
@@ -25,8 +25,22 @@ class Conflict(ValueError):
     pass
 
 
+def active_replay_root() -> Path:
+    recipe = plant_ops.get_active_recipe()
+    if (
+        recipe is not None
+        and recipe.plant.source_type == "directory_replay"
+        and recipe.plant.source_uri
+    ):
+        try:
+            return plant_ops.resolve_safe_path(recipe.plant.source_uri, must_exist=True, expect_dir=True)
+        except ValueError:
+            pass
+    return settings.REPLAY_ROOT.resolve()
+
+
 def files():
-    root = settings.REPLAY_ROOT
+    root = active_replay_root()
     if not root.is_dir():
         return []
     return sorted(
@@ -50,17 +64,27 @@ def load_model(path: Path, modified_ns: int, size: int):
     return Detector.load(path)
 
 
-def get_detector():
-    path = settings.MODEL_PATH
+def get_detector(model_path: Path | None = None):
+    path = model_path if model_path is not None else settings.MODEL_PATH
     stat = path.stat()
     return load_model(path, stat.st_mtime_ns, stat.st_size)
 
 
 def inspect(inspection_id, part_id, name, *, replay_run_id=None):
     started = time.perf_counter_ns()
-    fields = {"score": None, "threshold": None, "decision": "ERROR", "protocol": PROTOCOL}
+    active_recipe = plant_ops.get_active_recipe()
+    deployed_mv = plant_ops.get_deployed_model(active_recipe)
+    fields = {
+        "score": None,
+        "threshold": None,
+        "decision": "ERROR",
+        "protocol": PROTOCOL,
+        "recipe": active_recipe,
+        "model_version_record": deployed_mv,
+        "telemetry": {},
+    }
     try:
-        root = settings.REPLAY_ROOT
+        root = active_replay_root()
         path = root / name
         if path.resolve().parent != root or path.is_symlink():
             raise InvalidImage("Image reference escaped replay directory")
@@ -76,11 +100,28 @@ def inspect(inspection_id, part_id, name, *, replay_run_id=None):
     else:
         inference = time.perf_counter_ns()
         try:
-            detector = get_detector()
-            fields.update(threshold=detector.threshold, model_version=detector.version)
-            score = detector.score(data)
-            result = decision(score, detector.threshold)
-            fields.update(score=score if result != "ERROR" else None, decision=result)
+            model_path = (
+                plant_ops.resolve_safe_path(deployed_mv.artifact_path, must_exist=True)
+                if deployed_mv is not None
+                else None
+            )
+            detector = get_detector(model_path)
+            zones = active_recipe.zones if active_recipe is not None else None
+            thresh = (
+                effective_threshold(
+                    detector.threshold,
+                    risk_profile=active_recipe.risk_profile,
+                    override=active_recipe.threshold_override,
+                )
+                if active_recipe is not None
+                else detector.threshold
+            )
+            fields.update(threshold=thresh, model_version=detector.version, protocol=detector.protocol)
+            score, telemetry, heatmap = detector.inspect_bytes(data, zones=zones)
+            result = decision(score, thresh)
+            telemetry["threshold_margin"] = round(float(score - thresh), 5) if result != "ERROR" else None
+            telemetry["heatmap_max"] = float(max(max(row) for row in heatmap)) if heatmap else 0.0
+            fields.update(score=score if result != "ERROR" else None, decision=result, telemetry=telemetry)
             if result == "ERROR":
                 fields["error"] = "invalid_score"
         except Exception:

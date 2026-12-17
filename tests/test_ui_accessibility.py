@@ -73,11 +73,13 @@ def test_css_preserves_reduced_motion_and_forced_colors():
 
 def test_operator_templates_have_skip_links_and_accessible_data_tables():
     root = Path(__file__).resolve().parents[1] / "visionline/templates"
+    base_html = (root / "base.html").read_text(encoding="utf-8")
+    assert 'href="#main-content"' in base_html
+    assert 'id="main-content"' in base_html
     names = ("station.html", "replay_history.html", "replay_detail.html", "review_queue.html", "review_detail.html")
     for name in names:
         html = (root / name).read_text(encoding="utf-8")
-        assert 'href="#main-content"' in html
-        assert 'id="main-content"' in html
+        assert '{% extends "base.html" %}' in html
     for name in ("station.html", "replay_history.html", "replay_detail.html", "review_queue.html"):
         html = (root / name).read_text(encoding="utf-8")
         assert '<caption class="visually-hidden">' in html

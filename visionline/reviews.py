@@ -78,6 +78,7 @@ def queue(request):
 
     page = list(rows[:PAGE_SIZE + 1])
     return render(request, "review_queue.html", {
+        "nav_active": "review",
         "inspections": page[:PAGE_SIZE],
         "next_before": page[PAGE_SIZE - 1].pk if len(page) > PAGE_SIZE else None,
         "decision_filter": decision, "state_filter": state,
@@ -103,5 +104,6 @@ def detail(request, key):
         else:
             status = 400
     return render(request, "review_detail.html", {
+        "nav_active": "review",
         "inspection": inspection, "form": form, "conflict": conflict,
     }, status=status)

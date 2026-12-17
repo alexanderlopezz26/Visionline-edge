@@ -1,30 +1,10 @@
+{% extends "base.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7fb">
-  <title>VisionLine Edge QA inspection station</title>
-  <link rel="stylesheet" href="{% static 'station.css' %}">
+{% block title %}VisionLine Edge QA inspection station{% endblock %}
+{% block extra_head %}
   <script src="{% static 'station.js' %}" defer></script>
-</head>
-<body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
-  <header class="site-header">
-    <a class="brand" href="/" aria-label="VisionLine Edge QA home">
-      <span class="brand-mark" aria-hidden="true">V</span>
-      <span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span>
-    </a>
-    <nav class="primary-nav" aria-label="Primary navigation">
-      <a class="nav-link" href="/" aria-current="page">Station</a>
-      <a class="nav-link" href="{% url 'replay-list' %}">Replay history</a>
-      <a class="nav-link" href="{% url 'review-queue' %}">Exception review</a>
-    </nav>
-    <span class="product-tag">Local inspection</span>
-  </header>
-
-  <main id="main-content" class="app-main" tabindex="-1">
+{% endblock %}
+{% block content %}
     <section class="page-heading">
       <div class="heading-copy">
         <p class="eyebrow">Single-station vision inspection</p>
@@ -35,6 +15,16 @@
         <span class="state-mark" aria-hidden="true"></span>
         <span class="state-copy"><span>Station state</span><strong id="state" aria-live="polite">Connecting</strong></span>
       </div>
+    </section>
+
+    <section id="active-profile-bar" class="active-profile-bar" aria-label="Active plant recipe" hidden>
+      <div class="active-profile-items">
+        <div class="active-profile-item"><span>Plant</span><strong id="ap-plant">—</strong></div>
+        <div class="active-profile-item"><span>Recipe</span><strong id="ap-recipe">—</strong></div>
+        <div class="active-profile-item"><span>Model</span><strong id="ap-model">—</strong></div>
+        <div class="active-profile-item"><span>Drift</span><strong id="ap-drift">—</strong></div>
+      </div>
+      <a class="text-link" href="{% url 'plant-studio' %}">Configure plant</a>
     </section>
 
     <section class="panel replay-panel" aria-labelledby="replay-title">
@@ -97,7 +87,13 @@
         <div class="image-frame">
           <img id="preview" alt="Preview of inspected part" hidden>
           <div id="preview-empty" class="empty-preview">
-            <span class="empty-icon" aria-hidden="true">▧</span>
+            <span class="empty-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <circle cx="9" cy="10" r="1.5"/>
+                <path d="m21 15-4.5-4.5L9 18"/>
+              </svg>
+            </span>
             <strong>No image available</strong>
             <span>The latest inspection preview will appear here.</span>
           </div>
@@ -140,7 +136,4 @@
         </table>
       </div>
     </section>
-    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Local workstation</span><span>Controller outputs remain simulated</span></footer>
-  </main>
-</body>
-</html>
+{% endblock %}

@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}VisionLine Edge QA — Plant & recipes{% endblock %}
+{% block extra_head %}
+  <script src="{% static 'plant.js' %}" defer></script>
+{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div class="heading-copy">
+      <p class="eyebrow">Industrial engineering console</p>
+      <h1>Plant &amp; recipes</h1>
+      <p class="page-description">Configure plant hierarchy, camera sources, visual inspection zones, validated model versions, and drift monitoring without editing code.</p>
+    </div>
+    <div class="station-state" aria-label="Active recipe state">
+      <span class="state-mark" aria-hidden="true"></span>
+      <span class="state-copy"><span>Active recipe</span><strong id="active-recipe-badge" aria-live="polite">Loading</strong></span>
+    </div>
+  </section>
+
+  <p id="plant-notice" class="notice" role="alert" hidden></p>
+
+  <div class="plant-grid">
+    <section class="panel" aria-labelledby="plant-profile-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">01 Plant &amp; camera</p><h2 id="plant-profile-title">Plant hierarchy &amp; capture source</h2></div>
+      </div>
+      <div id="source-verification" class="verification-banner" role="status">Checking capture source...</div>
+      <form id="plant-form" class="plant-form">
+        <input type="hidden" id="plant-id">
+        <div class="form-row-2">
+          <div class="field"><label for="plant-name">Plant</label><input id="plant-name" required maxlength="80"></div>
+          <div class="field"><label for="area-name">Area</label><input id="area-name" maxlength="80"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label for="line-name">Production line</label><input id="line-name" required maxlength="80"></div>
+          <div class="field"><label for="station-name">Station</label><input id="station-name" required maxlength="80"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label for="equipment-name">Equipment</label><input id="equipment-name" maxlength="80"></div>
+          <div class="field"><label for="camera-name">Camera</label><input id="camera-name" required maxlength="80"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="source-type">Capture source type</label>
+            <select id="source-type">
+              {% for value, label in source_types %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field"><label for="source-uri">Source path or URI</label><input id="source-uri" maxlength="260" placeholder="Default replay directory when empty"></div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="button button-primary">Save plant profile</button>
+          <button type="button" id="new-plant-btn" class="button button-secondary">New plant profile</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="recipes-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">02 Recipes</p><h2 id="recipes-title">Inspection recipes</h2></div>
+      </div>
+      <div class="scroll" role="region" aria-label="Inspection recipes table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Configured inspection recipes by name, SKU, risk profile, zones, and status</caption>
+          <thead>
+            <tr>
+              <th scope="col">Recipe</th>
+              <th scope="col">SKU</th>
+              <th scope="col">Risk</th>
+              <th scope="col">Zones</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="recipes-tbody">
+            <tr><td colspan="5" class="empty-cell">Loading recipes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <form id="recipe-form" class="plant-form recipe-create-form">
+        <div class="form-row-2">
+          <div class="field"><label for="recipe-name">Recipe name</label><input id="recipe-name" required maxlength="100" placeholder="e.g. Bottle Neck QA"></div>
+          <div class="field"><label for="recipe-sku">Product code (SKU)</label><input id="recipe-sku" required maxlength="64" placeholder="e.g. BTL-500-CLR"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="recipe-type">Inspection type</label>
+            <select id="recipe-type">
+              {% for value, label in inspection_types %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="recipe-risk">Risk profile</label>
+            <select id="recipe-risk">
+              {% for value, label in risk_profiles %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <details class="advanced-box">
+          <summary>Advanced recipe parameters</summary>
+          <div class="form-row-2">
+            <div class="field"><label for="recipe-threshold">Manual threshold override</label><input id="recipe-threshold" type="number" step="0.001" min="0.001" placeholder="Auto calibrated"></div>
+            <div class="field checkbox-field">
+              <label for="recipe-dry-run"><input id="recipe-dry-run" type="checkbox" checked> Keep PLC outputs in safe dry-run simulation</label>
+            </div>
+          </div>
+        </details>
+        <div class="actions">
+          <button type="submit" class="button button-primary">Create recipe</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="roi-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">03 Visual zones</p><h2 id="roi-title">Inspection ROI &amp; exclusion masks</h2></div>
+      <p class="section-hint">Normalized coordinates [0.0 – 1.0] stay aligned across image resolution changes.</p>
+    </div>
+    <div class="roi-layout">
+      <div class="roi-canvas-wrap">
+        <div class="roi-toolbar">
+          <label class="field-inline" for="zone-draw-kind">
+            <span>Draw mode</span>
+            <select id="zone-draw-kind">
+              <option value="include">Include ROI (inspect)</option>
+              <option value="exclude">Exclude mask (ignore)</option>
+            </select>
+          </label>
+          <button type="button" id="zone-clear-btn" class="button button-secondary">Clear zones</button>
+          <button type="button" id="zone-save-btn" class="button button-primary">Save zones</button>
+        </div>
+        <canvas id="roi-canvas" width="480" height="360" aria-label="Interactive visual ROI and exclusion mask canvas"></canvas>
+      </div>
+      <div class="roi-sidebar">
+        <h3 class="sub-heading">Configured zones</h3>
+        <ul id="zones-list" class="zones-list"></ul>
+        <form id="manual-zone-form" class="plant-form">
+          <div class="form-row-2">
+            <div class="field"><label for="mz-name">Zone name</label><input id="mz-name" maxlength="64" placeholder="e.g. Label mask"></div>
+            <div class="field">
+              <label for="mz-kind">Type</label>
+              <select id="mz-kind">
+                <option value="include">Include ROI</option>
+                <option value="exclude">Exclude mask</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row-4">
+            <div class="field"><label for="mz-x">X</label><input id="mz-x" type="number" step="0.01" min="0" max="0.99" value="0.10"></div>
+            <div class="field"><label for="mz-y">Y</label><input id="mz-y" type="number" step="0.01" min="0" max="0.99" value="0.10"></div>
+            <div class="field"><label for="mz-w">Width</label><input id="mz-w" type="number" step="0.01" min="0.01" max="1" value="0.80"></div>
+            <div class="field"><label for="mz-h">Height</label><input id="mz-h" type="number" step="0.01" min="0.01" max="1" value="0.80"></div>
+          </div>
+          <button type="submit" class="button button-secondary">Add normalized zone</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div class="plant-grid">
+    <section class="panel" aria-labelledby="models-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">04 Model lifecycle</p><h2 id="models-title">Train, validate, deploy &amp; rollback</h2></div>
+        <button type="button" id="rollback-btn" class="button button-secondary">Rollback to previous</button>
+      </div>
+      <form id="train-form" class="plant-form">
+        <div class="form-row-2">
+          <div class="field"><label for="train-dataset">Authorized dataset directory</label><input id="train-dataset" required value="data/demo" maxlength="260"></div>
+          <div class="field">
+            <label for="train-protocol">Detector protocol</label>
+            <select id="train-protocol">
+              <option value="roi-photometric-multiscale-grad/v2">Photometric Multiscale + Gradient (v2)</option>
+              <option value="rgb-bilinear-128/mean-std-8x8/spatial-z/top-4/v1">Legacy RGB Patch Baseline (v1)</option>
+            </select>
+          </div>
+        </div>
+        <details class="advanced-box">
+          <summary>Validation gate thresholds</summary>
+          <div class="form-row-4">
+            <div class="field"><label for="train-tag">Version tag</label><input id="train-tag" maxlength="48" placeholder="Auto"></div>
+            <div class="field"><label for="gate-f1">Min F1</label><input id="gate-f1" type="number" step="0.05" min="0" max="1" value="0.60"></div>
+            <div class="field"><label for="gate-recall">Min Recall</label><input id="gate-recall" type="number" step="0.05" min="0" max="1" value="0.50"></div>
+            <div class="field"><label for="gate-fpr">Max FPR</label><input id="gate-fpr" type="number" step="0.05" min="0" max="1" value="0.15"></div>
+          </div>
+        </details>
+        <div class="actions">
+          <button type="submit" id="train-submit" class="button button-primary">Train &amp; validate model</button>
+        </div>
+      </form>
+      <div class="scroll" role="region" aria-label="Model versions table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Trained model versions with validation gate status, metrics, and deployment controls</caption>
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Gate</th>
+              <th scope="col">F1 / Recall / FPR</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody id="models-tbody">
+            <tr><td colspan="5" class="empty-cell">No trained versions yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="drift-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">05 Drift &amp; quality</p><h2 id="drift-title">Model drift &amp; borderline review</h2></div>
+      </div>
+      <dl class="detail-list" id="drift-summary">
+        <div><dt>Drift status</dt><dd id="drift-status">—</dd></div>
+        <div><dt>Luminance shift (z-score)</dt><dd id="drift-luma">—</dd></div>
+        <div><dt>Contrast shift (z-score)</dt><dd id="drift-contrast">—</dd></div>
+        <div><dt>Recent fail rate</dt><dd id="drift-fail-rate">—</dd></div>
+        <div><dt>Confirmed false-reject rate</dt><dd id="drift-fpr">—</dd></div>
+        <div><dt>Auto-retraining</dt><dd>Disabled (human validation required)</dd></div>
+      </dl>
+      <p id="drift-reasons" class="helper-text"></p>
+      <h3 class="sub-heading">Borderline samples for human review</h3>
+      <div class="scroll" role="region" aria-label="Borderline samples table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Recent inspections near the decision threshold requiring human verification</caption>
+          <thead>
+            <tr>
+              <th scope="col">Part</th>
+              <th scope="col">Decision</th>
+              <th scope="col">Margin</th>
+              <th scope="col">Review</th>
+            </tr>
+          </thead>
+          <tbody id="borderline-tbody">
+            <tr><td colspan="4" class="empty-cell">No borderline captures in window</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}

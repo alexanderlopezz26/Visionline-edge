@@ -237,8 +237,8 @@ def test_operator_shell_keyboard_responsive_and_dark_mode(live_server):
 
         page.emulate_media(color_scheme="dark")
         dark_background = page.locator("body").evaluate("(element) => getComputedStyle(element).backgroundColor")
-        assert dark_background == "rgb(16, 25, 35)"
+        assert dark_background == "rgb(13, 21, 25)"
         page.emulate_media(color_scheme="light")
         light_background = page.locator("body").evaluate("(element) => getComputedStyle(element).backgroundColor")
-        assert light_background == "rgb(244, 247, 251)"
+        assert light_background == "rgb(243, 246, 247)"
         browser.close()

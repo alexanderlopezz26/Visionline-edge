@@ -1,25 +1,7 @@
-{% load static tz %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7fb">
-  <title>Replay history for VisionLine Edge QA</title>
-  <link rel="stylesheet" href="{% static 'station.css' %}">
-</head>
-<body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
-  <header class="site-header">
-    <a class="brand" href="/" aria-label="VisionLine Edge QA home"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-copy"><strong>VisionLine</strong><small>EDGE QA</small></span></a>
-    <nav class="primary-nav" aria-label="Primary navigation">
-      <a class="nav-link" href="/">Station</a>
-      <a class="nav-link" href="{% url 'replay-list' %}" aria-current="page">Replay history</a>
-      <a class="nav-link" href="{% url 'review-queue' %}">Exception review</a>
-    </nav>
-    <span class="product-tag">Local inspection</span>
-  </header>
-  <main id="main-content" class="app-main" tabindex="-1">
+{% extends "base.html" %}
+{% load tz %}
+{% block title %}Replay history for VisionLine Edge QA{% endblock %}
+{% block content %}
     <section class="page-heading">
       <div class="heading-copy">
         <p class="eyebrow">Replay run traceability</p>
@@ -53,7 +35,5 @@
       {% endif %}
       {% include "page_links.html" %}
     </section>
-    <footer class="app-footer"><span>VisionLine Edge QA</span><span>Replay history is retained in the local PostgreSQL database.</span></footer>
-  </main>
-</body>
-</html>
+{% endblock %}
+{% block footer %}<span>VisionLine Edge QA</span><span>Replay history is retained in the local PostgreSQL database.</span>{% endblock %}
