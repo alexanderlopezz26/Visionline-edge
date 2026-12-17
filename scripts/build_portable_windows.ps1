@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\dist"),
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\artifacts\portable"),
     [string]$PythonPath = ""
 )
 
@@ -237,6 +237,7 @@ try {
     $launcherExe = Join-Path $packageRoot "VisionLine.exe"
     $wvCoreRef = Join-Path $packageRoot "Microsoft.Web.WebView2.Core.dll"
     $wvWinFormsRef = Join-Path $packageRoot "Microsoft.Web.WebView2.WinForms.dll"
+    $launcherIcon = Join-Path $archiveRoot "launcher\VisionLine.ico"
     $cscArgs = @(
         "/nologo",
         "/target:winexe",
@@ -250,9 +251,12 @@ try {
         "/r:System.Windows.Forms.dll",
         "/r:System.Web.Extensions.dll",
         "/r:$wvCoreRef",
-        "/r:$wvWinFormsRef",
-        $launcherSource
+        "/r:$wvWinFormsRef"
     )
+    if (Test-Path -LiteralPath $launcherIcon -PathType Leaf) {
+        $cscArgs += "/win32icon:$launcherIcon"
+    }
+    $cscArgs += $launcherSource
     Invoke-Checked -FilePath $cscPath -ArgumentList $cscArgs -Description "VisionLine.exe compilation"
 
     $readmeLines = @(
@@ -304,6 +308,18 @@ try {
 
     $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText($checksumPath, ("{0}  {1}`n" -f $zipHash, [IO.Path]::GetFileName($zipPath)), [Text.Encoding]::ASCII)
+
+    $metadata = [ordered]@{
+        product = "VisionLine Edge QA"
+        commit = $commit
+        built_at_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        embedded_python = $pythonVersion
+        zip_file = [IO.Path]::GetFileName($zipPath)
+        sha256 = $zipHash
+        size_bytes = (Get-Item -LiteralPath $zipPath).Length
+        max_relative_path_length = $maxRel
+    }
+    [IO.File]::WriteAllText((Join-Path $outputRoot "build-metadata.json"), ($metadata | ConvertTo-Json -Depth 4) + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
 
     Write-Host ("Portable ZIP built successfully: {0}" -f $zipPath) -ForegroundColor Green
     Write-Host ("SHA-256: {0}" -f $zipHash) -ForegroundColor Green

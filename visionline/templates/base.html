@@ -6,8 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f6f7">
   <title>{% block title %}VisionLine Edge QA{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'favicon.png' %}">
   <link rel="stylesheet" href="{% static 'station.css' %}">
   <script src="{% static 'theme.js' %}"></script>
+  <script src="{% static 'i18n.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -35,11 +37,21 @@
         <span class="cluster-dot" aria-hidden="true"></span>
         <span id="cluster-health-label">Local cluster</span>
       </span>
-      <div class="theme-switcher" role="group" aria-label="Color theme">
-        <button type="button" class="theme-btn" data-theme-option="light" aria-pressed="false" title="Light theme">Light</button>
-        <button type="button" class="theme-btn" data-theme-option="dark" aria-pressed="false" title="Dark theme">Dark</button>
-        <button type="button" class="theme-btn" data-theme-option="system" aria-pressed="true" title="Match Windows theme">Auto</button>
-      </div>
+      <label class="header-select-control" for="lang-select">
+        <span data-i18n="selector.language">Language</span>
+        <select id="lang-select" name="language" aria-label="Interface language" data-i18n-aria-label="selector.language.aria">
+          <option value="en" data-i18n-ignore>English</option>
+          <option value="es" data-i18n-ignore>Español</option>
+        </select>
+      </label>
+      <label class="header-select-control" for="theme-select">
+        <span data-i18n="selector.theme">Theme</span>
+        <select id="theme-select" name="theme" aria-label="Color theme" data-i18n-aria-label="selector.theme.aria">
+          <option value="system" data-theme-option="system" data-i18n="theme.system">System</option>
+          <option value="light" data-theme-option="light" data-i18n="theme.light">Light</option>
+          <option value="dark" data-theme-option="dark" data-i18n="theme.dark">Dark</option>
+        </select>
+      </label>
     </div>
   </header>
 

@@ -602,28 +602,14 @@ namespace VisionLine.Launcher
             _mainWindow.OpenInBrowserRequested += delegate { OpenInExternalBrowser(); };
             _mainWindow.RetryRequested += delegate { StartServerAndConnect(false); };
 
-            var entries = new List<ModernMenuEntry>
-            {
-                ModernMenuEntry.Action("Open VisionLine Window", "\uE8A7", delegate { ShowMainWindow(); }, true, false),
-                ModernMenuEntry.Separator(),
-                ModernMenuEntry.Action("Station & Cluster Status...", "\uE9D2", delegate { ShowHealthDialog(); }, false, false),
-                ModernMenuEntry.Action("PostgreSQL Cluster & Profiles...", "\uE968", delegate { OpenClusterProfilesDialog(); }, false, false),
-                ModernMenuEntry.Action("Remote Access (Cloudflare)...", "\uE774", delegate { OpenRemoteAccessDialog(); }, false, false),
-                ModernMenuEntry.Action("System Diagnostics...", "\uE9D9", delegate { ShowDiagnosticsDialog(); }, false, false),
-                ModernMenuEntry.Separator(),
-                ModernMenuEntry.Action("Open Data Folder", "\uE8B7", delegate { Process.Start("explorer.exe", _dataDir); }, false, false),
-                ModernMenuEntry.Action("Open Server Logs", "\uE8A5", delegate { OpenLogsFolder(); }, false, false),
-                ModernMenuEntry.Action("Open in External Browser", "\uE774", delegate { OpenInExternalBrowser(); }, false, false),
-                ModernMenuEntry.Action("Restart VisionLine Service", "\uE72C", delegate { StartServerAndConnect(false); }, false, false),
-                ModernMenuEntry.Separator(),
-                ModernMenuEntry.Action("Stop VisionLine and Exit", "\uE7E8", delegate { ExitCleanly(); }, false, true)
-            };
-            _trayMenu = new ModernTrayMenu(entries);
+            LauncherUiPrefs.Load(_dataDir);
+            _trayMenu = new ModernTrayMenu(BuildMenuEntries());
+            _trayMenu.ApplyThemeOverride(LauncherUiPrefs.ThemeOverride());
 
             _tray = new NotifyIcon
             {
-                Icon = SystemIcons.Application,
-                Text = "VisionLine Edge QA (Portable)",
+                Icon = AppIconLoader.Load(),
+                Text = LauncherUiPrefs.T("VisionLine Edge QA (Portable)", "VisionLine Edge QA (Portátil)"),
                 Visible = true
             };
             _tray.MouseUp += delegate(object sender, MouseEventArgs e)
@@ -636,6 +622,10 @@ namespace VisionLine.Launcher
                     }
                     else
                     {
+                        LauncherUiPrefs.Load(_dataDir);
+                        _trayMenu.SetEntries(BuildMenuEntries());
+                        _trayMenu.ApplyThemeOverride(LauncherUiPrefs.ThemeOverride());
+                        _tray.Text = LauncherUiPrefs.T("VisionLine Edge QA (Portable)", "VisionLine Edge QA (Portátil)");
                         _trayMenu.ShowAt(Cursor.Position);
                     }
                 }
@@ -652,6 +642,42 @@ namespace VisionLine.Launcher
 
             ShowMainWindow();
             StartServerAndConnect(true);
+        }
+
+        private List<ModernMenuEntry> BuildMenuEntries()
+        {
+            return new List<ModernMenuEntry>
+            {
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open VisionLine Window", "Abrir ventana de VisionLine"), "\uE8A7", delegate { ShowMainWindow(); }, true, false),
+                ModernMenuEntry.Separator(),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Station & Cluster Status...", "Estado de estación y clúster..."), "\uE9D2", delegate { ShowHealthDialog(); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("PostgreSQL Cluster & Profiles...", "Clúster y perfiles PostgreSQL..."), "\uE968", delegate { OpenClusterProfilesDialog(); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Remote Access (Cloudflare)...", "Acceso remoto (Cloudflare)..."), "\uE774", delegate { OpenRemoteAccessDialog(); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Language & Theme...", "Idioma y tema..."), "\uE775", delegate { OpenPreferencesDialog(); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("System Diagnostics...", "Diagnóstico del sistema..."), "\uE9D9", delegate { ShowDiagnosticsDialog(); }, false, false),
+                ModernMenuEntry.Separator(),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open Data Folder", "Abrir carpeta de datos"), "\uE8B7", delegate { Process.Start("explorer.exe", _dataDir); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open Server Logs", "Abrir registros del servidor"), "\uE8A5", delegate { OpenLogsFolder(); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open in External Browser", "Abrir en navegador externo"), "\uE774", delegate { OpenInExternalBrowser(); }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Restart VisionLine Service", "Reiniciar servicio VisionLine"), "\uE72C", delegate { StartServerAndConnect(false); }, false, false),
+                ModernMenuEntry.Separator(),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Stop VisionLine and Exit", "Detener VisionLine y salir"), "\uE7E8", delegate { ExitCleanly(); }, false, true)
+            };
+        }
+
+        private void OpenPreferencesDialog()
+        {
+            LauncherUiPrefs.Load(_dataDir);
+            using (var dlg = new PreferencesDialog(LauncherUiPrefs.Language, LauncherUiPrefs.Theme))
+            {
+                if (dlg.ShowDialog() != DialogResult.OK) { return; }
+                LauncherUiPrefs.Language = dlg.SelectedLanguage;
+                LauncherUiPrefs.Theme = dlg.SelectedTheme;
+                LauncherUiPrefs.Save(_dataDir);
+                _trayMenu.SetEntries(BuildMenuEntries());
+                _trayMenu.ApplyThemeOverride(LauncherUiPrefs.ThemeOverride());
+                _tray.Text = LauncherUiPrefs.T("VisionLine Edge QA (Portable)", "VisionLine Edge QA (Portátil)");
+            }
         }
 
         private void ListenForActivation()
@@ -1483,6 +1509,14 @@ namespace VisionLine.Launcher
             return (DateTime.UtcNow - _lastDismissUtc).TotalMilliseconds < 180;
         }
 
+        public void SetEntries(List<ModernMenuEntry> entries)
+        {
+            _entries.Clear();
+            _entries.AddRange(entries);
+            RecalculateLayout();
+            Invalidate();
+        }
+
         public void ApplyThemeOverride(bool? dark)
         {
             _themeOverride = dark;
@@ -1637,6 +1671,155 @@ namespace VisionLine.Launcher
             path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
+        }
+    }
+
+    internal static class AppIconLoader
+    {
+        public static Icon Load()
+        {
+            try
+            {
+                string exePath = Application.ExecutablePath;
+                if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
+                {
+                    Icon icon = Icon.ExtractAssociatedIcon(exePath);
+                    if (icon != null) { return icon; }
+                }
+            }
+            catch { }
+            return SystemIcons.Application;
+        }
+    }
+
+    internal static class LauncherUiPrefs
+    {
+        public static string Language = "en";
+        public static string Theme = "system";
+
+        public static string NormalizeLanguage(string value)
+        {
+            return string.Equals((value ?? "").Trim(), "es", StringComparison.OrdinalIgnoreCase) ? "es" : "en";
+        }
+
+        public static string NormalizeTheme(string value)
+        {
+            string v = (value ?? "").Trim().ToLowerInvariant();
+            return (v == "light" || v == "dark") ? v : "system";
+        }
+
+        public static string T(string en, string es)
+        {
+            return string.Equals(Language, "es", StringComparison.OrdinalIgnoreCase) ? es : en;
+        }
+
+        public static bool? ThemeOverride()
+        {
+            if (Theme == "dark") { return true; }
+            if (Theme == "light") { return false; }
+            return null;
+        }
+
+        public static void Load(string dataDir)
+        {
+            try
+            {
+                string path = Path.Combine(dataDir, "config", "ui-preferences.json");
+                if (!File.Exists(path)) { return; }
+                var ser = new JavaScriptSerializer();
+                var map = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(path, Encoding.UTF8));
+                if (map == null) { return; }
+                if (map.ContainsKey("language")) { Language = NormalizeLanguage(Convert.ToString(map["language"])); }
+                if (map.ContainsKey("theme")) { Theme = NormalizeTheme(Convert.ToString(map["theme"])); }
+            }
+            catch { }
+        }
+
+        public static void Save(string dataDir)
+        {
+            try
+            {
+                string cfgDir = Path.Combine(dataDir, "config");
+                Directory.CreateDirectory(cfgDir);
+                string path = Path.Combine(cfgDir, "ui-preferences.json");
+                string tmp = path + ".tmp";
+                var ser = new JavaScriptSerializer();
+                var map = new Dictionary<string, string>
+                {
+                    { "language", NormalizeLanguage(Language) },
+                    { "theme", NormalizeTheme(Theme) }
+                };
+                File.WriteAllText(tmp, ser.Serialize(map), Encoding.UTF8);
+                if (File.Exists(path)) { File.Delete(path); }
+                File.Move(tmp, path);
+            }
+            catch { }
+        }
+    }
+
+    internal sealed class PreferencesDialog : Form
+    {
+        private readonly ComboBox _langCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 140, Top = 18, Width = 200 };
+        private readonly ComboBox _themeCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 140, Top = 56, Width = 200 };
+        private readonly Label _langLabel = new Label { Left = 18, Top = 22, Width = 115 };
+        private readonly Label _themeLabel = new Label { Left = 18, Top = 60, Width = 115 };
+        private readonly Button _okBtn = new Button { Left = 148, Top = 104, Width = 92, Height = 30, DialogResult = DialogResult.OK };
+        private readonly Button _cancelBtn = new Button { Left = 248, Top = 104, Width = 92, Height = 30, DialogResult = DialogResult.Cancel };
+
+        public string SelectedLanguage { get { return _langCombo.SelectedIndex == 1 ? "es" : "en"; } }
+        public string SelectedTheme { get { return _themeCombo.SelectedIndex == 1 ? "light" : (_themeCombo.SelectedIndex == 2 ? "dark" : "system"); } }
+
+        public PreferencesDialog(string lang, string theme)
+        {
+            Icon = AppIconLoader.Load();
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(362, 152);
+
+            _langCombo.Items.AddRange(new object[] { "English", "Español" });
+            _langCombo.SelectedIndex = string.Equals(lang, "es", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+
+            int themeIdx = theme == "light" ? 1 : (theme == "dark" ? 2 : 0);
+            RebuildThemeItems(_langCombo.SelectedIndex == 1, themeIdx);
+
+            Controls.Add(_langLabel);
+            Controls.Add(_langCombo);
+            Controls.Add(_themeLabel);
+            Controls.Add(_themeCombo);
+            Controls.Add(_okBtn);
+            Controls.Add(_cancelBtn);
+            AcceptButton = _okBtn;
+            CancelButton = _cancelBtn;
+
+            _langCombo.SelectedIndexChanged += delegate
+            {
+                bool isEs = _langCombo.SelectedIndex == 1;
+                int idx = Math.Max(0, _themeCombo.SelectedIndex);
+                RebuildThemeItems(isEs, idx);
+                ApplyLabels(isEs);
+            };
+            ApplyLabels(_langCombo.SelectedIndex == 1);
+        }
+
+        private void RebuildThemeItems(bool isEs, int selectedIndex)
+        {
+            _themeCombo.Items.Clear();
+            _themeCombo.Items.AddRange(isEs
+                ? new object[] { "Sistema", "Claro", "Oscuro" }
+                : new object[] { "System", "Light", "Dark" });
+            _themeCombo.SelectedIndex = Math.Max(0, Math.Min(2, selectedIndex));
+        }
+
+        private void ApplyLabels(bool isEs)
+        {
+            Text = isEs ? "VisionLine — Idioma y tema" : "VisionLine — Language & Theme";
+            _langLabel.Text = isEs ? "Idioma:" : "Language:";
+            _themeLabel.Text = isEs ? "Tema:" : "Theme:";
+            _okBtn.Text = isEs ? "Guardar" : "Save";
+            _cancelBtn.Text = isEs ? "Cancelar" : "Cancel";
         }
     }
 }

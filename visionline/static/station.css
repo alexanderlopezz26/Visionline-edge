@@ -1075,3 +1075,36 @@ html[data-theme="dark"] a:hover { color: var(--accent-hover); }
   .station-state .state-mark { background: CanvasText !important; box-shadow: none !important; }
   [data-result="PASS"], [data-result="FAIL"], [data-result="ERROR"] { color: CanvasText !important; }
 }
+
+/* Standardized language & theme dropdown selectors */
+.header-select-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted, #516170);
+}
+
+.header-select-control select {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #12202b);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.header-select-control select:focus-visible {
+  outline: 2px solid var(--accent, #0ea5e9);
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .header-select-control select {
+  background: #14222c;
+  color: #e6f0f7;
+  border-color: #2b4152;
+}

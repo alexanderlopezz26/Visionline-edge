@@ -6,10 +6,12 @@ import hmac
 import json
 import logging
 import os
+import random
 import secrets
 import signal
 import sys
 import threading
+import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -142,6 +144,59 @@ class _ControlMiddleware:
         return self.app(environ, start_response)
 
 
+def _is_transient_cluster_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    non_transient = (
+        "password authentication failed",
+        "authentication failed",
+        "does not exist",
+        "permission denied",
+        "ssl is required",
+        "no pg_hba.conf entry",
+    )
+    if any(tok in text for tok in non_transient):
+        return False
+    transient = (
+        "starting up",
+        "in recovery mode",
+        "connection refused",
+        "could not connect",
+        "connection failed",
+        "timeout",
+        "timed out",
+        "server closed the connection",
+        "connection reset",
+    )
+    return any(tok in text for tok in transient) or exc.__class__.__name__ == "OperationalError"
+
+
+def wait_for_cluster_ready(
+    data_dir: Path,
+    probe_fn,
+    *,
+    max_attempts: int = 5,
+    base_delay: float = 0.6,
+    sleep_fn=time.sleep,
+) -> bool:
+    """Retry transient local cluster startup errors with exponential backoff and jitter."""
+    attempts = max(1, int(max_attempts))
+    for attempt in range(attempts):
+        try:
+            probe_fn()
+            return True
+        except Exception as exc:
+            if attempt + 1 >= attempts or not _is_transient_cluster_error(exc):
+                raise
+            if attempt == 0:
+                try:
+                    ensure_managed_local_postgres(data_dir)
+                except Exception:
+                    pass
+            delay = base_delay * (2 ** attempt) + random.uniform(0.0, 0.25)
+            sleep_fn(delay)
+    return False
+
+
 def _run_server(args) -> int:
     data_dir = get_data_dir(args.data_dir)
     layout = _apply_runtime_environment(data_dir, remote_host=args.remote_host or "")
@@ -160,6 +215,13 @@ def _run_server(args) -> int:
     django.setup()
 
     try:
+        from django.db import connections
+        wait_for_cluster_ready(
+            layout["root"],
+            lambda: connections["default"].ensure_connection(),
+            max_attempts=5,
+            base_delay=0.6,
+        )
         call_command("migrate", "--noinput", verbosity=0)
     except Exception as exc:
         logging.getLogger("visionline.server").warning("Migration check deferred: %s", type(exc).__name__)

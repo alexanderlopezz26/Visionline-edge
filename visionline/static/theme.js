@@ -32,7 +32,11 @@
     if (meta) {
       meta.setAttribute("content", resolved === "dark" ? "#0d1519" : "#f3f6f7");
     }
-    document.querySelectorAll("[data-theme-option]").forEach((btn) => {
+    const select = document.getElementById("theme-select");
+    if (select && select.value !== normalized) {
+      select.value = normalized;
+    }
+    document.querySelectorAll("button[data-theme-option]").forEach((btn) => {
       const active = btn.dataset.themeOption === normalized;
       btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
@@ -58,7 +62,12 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(readSaved());
-    document.querySelectorAll("[data-theme-option]").forEach((btn) => {
+    const select = document.getElementById("theme-select");
+    if (select) {
+      select.value = readSaved();
+      select.addEventListener("change", () => setTheme(select.value));
+    }
+    document.querySelectorAll("button[data-theme-option]").forEach((btn) => {
       btn.addEventListener("click", () => setTheme(btn.dataset.themeOption));
     });
 
