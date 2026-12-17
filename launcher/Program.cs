@@ -272,7 +272,10 @@ namespace VisionLine.Launcher
                     RedirectStandardError = true,
                     RedirectStandardOutput = true
                 };
+                var stderrBuf = new StringBuilder();
                 proc = Process.Start(psi);
+                proc.OutputDataReceived += (s, e) => { if (e.Data != null) { lock (stderrBuf) { stderrBuf.AppendLine("[OUT] " + e.Data); } } };
+                proc.ErrorDataReceived += (s, e) => { if (e.Data != null) { lock (stderrBuf) { stderrBuf.AppendLine("[ERR] " + e.Data); } } };
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
 
@@ -281,7 +284,16 @@ namespace VisionLine.Launcher
                 var sw = Stopwatch.StartNew();
                 while (sw.ElapsedMilliseconds < 60000)
                 {
-                    if (proc.HasExited) { return 3; }
+                    if (proc.HasExited)
+                    {
+                        try
+                        {
+                            Directory.CreateDirectory(Path.Combine(dataDir, "logs"));
+                            File.WriteAllText(Path.Combine(dataDir, "logs", "self-test-stderr.log"), stderrBuf.ToString());
+                        }
+                        catch { }
+                        return 3;
+                    }
                     try
                     {
                         var req = (HttpWebRequest)WebRequest.Create(healthUrl);
@@ -309,7 +321,16 @@ namespace VisionLine.Launcher
                     Thread.Sleep(400);
                 }
 
-                if (!responded) { return 4; }
+                if (!responded)
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(Path.Combine(dataDir, "logs"));
+                        File.WriteAllText(Path.Combine(dataDir, "logs", "self-test-stderr.log"), stderrBuf.ToString());
+                    }
+                    catch { }
+                    return 4;
+                }
 
                 // Verify root page responds cleanly (200 or 503 recovery page, never 500).
                 try

@@ -487,7 +487,7 @@ def ensure_managed_local_postgres(data_dir: Path, *, preferred_port: int = 56487
                     "--locale=C",
                 ],
                 capture_output=True, encoding="utf-8", errors="replace",
-                timeout=45, check=False, creationflags=creationflags,
+                timeout=20, check=False, creationflags=creationflags,
             )
             if proc.returncode != 0:
                 raise RuntimeError(f"initdb failed with code {proc.returncode}")
@@ -516,7 +516,7 @@ def ensure_managed_local_postgres(data_dir: Path, *, preferred_port: int = 56487
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             close_fds=True,
-            timeout=30, check=False, creationflags=creationflags,
+            timeout=15, check=False, creationflags=creationflags,
         )
         if start_proc.returncode != 0:
             raise RuntimeError(f"pg_ctl start failed with code {start_proc.returncode}")
@@ -549,7 +549,7 @@ def ensure_managed_local_postgres(data_dir: Path, *, preferred_port: int = 56487
         ],
         input=sql, env=env,
         capture_output=True, encoding="utf-8", errors="replace",
-        timeout=20, check=False, creationflags=creationflags,
+        timeout=10, check=False, creationflags=creationflags,
     )
     if psql_proc.returncode != 0:
         raise RuntimeError(f"psql provisioning failed with code {psql_proc.returncode}")
@@ -587,7 +587,7 @@ def stop_managed_local_postgres(data_dir: Path) -> bool:
     stop_proc = subprocess.run(
         [pg_ctl_exe, "stop", "-m", "fast", "-w", "-D", str(pg_data)],
         capture_output=True, encoding="utf-8", errors="replace",
-        timeout=20, check=False, creationflags=creationflags,
+        timeout=10, check=False, creationflags=creationflags,
     )
     return stop_proc.returncode == 0
 

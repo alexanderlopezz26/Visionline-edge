@@ -135,7 +135,16 @@ jobs:
 
           $selfProc = [System.Diagnostics.Process]::Start($exe, "--self-test --data-dir `"$dataDir`"")
           $selfProc.WaitForExit()
-          if ($selfProc.ExitCode -ne 0) { throw "Portable launcher --self-test failed with exit code $($selfProc.ExitCode)." }
+          if ($selfProc.ExitCode -ne 0) {
+            foreach ($logName in @("visionline-server.log", "self-test-stderr.log", "postgres.log")) {
+              $logPath = Join-Path $dataDir "logs\$logName"
+              if (Test-Path -LiteralPath $logPath -PathType Leaf) {
+                Write-Host "=== $logName ==="
+                Get-Content -LiteralPath $logPath -Tail 80
+              }
+            }
+            throw "Portable launcher --self-test failed with exit code $($selfProc.ExitCode)."
+          }
 
       - name: Upload portable Windows artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
