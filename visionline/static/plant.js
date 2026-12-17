@@ -1,0 +1,454 @@
+"use strict";
+
+const byId = (id) => document.getElementById(id);
+const csrfToken = document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.split("=")[1] || "";
+
+let overviewState = null;
+let currentZones = [];
+let refImage = null;
+let dragStart = null;
+let dragCurrent = null;
+
+async function apiCall(url, payload) {
+  const opts = payload !== undefined ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+    body: JSON.stringify(payload),
+  } : {};
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+  return data;
+}
+
+function showNotice(msg, isError = false) {
+  const el = byId("plant-notice");
+  el.textContent = msg;
+  el.dataset.tone = isError ? "error" : "ok";
+  el.hidden = !msg;
+}
+
+function activeRecipe() {
+  if (!overviewState) return null;
+  return overviewState.recipes.find((r) => r.id === overviewState.active_recipe_id) || overviewState.recipes[0] || null;
+}
+
+function activePlant() {
+  if (!overviewState) return null;
+  return overviewState.plants.find((p) => p.id === overviewState.active_plant_id) || overviewState.plants[0] || null;
+}
+
+function renderPlantForm(plant) {
+  if (!plant) return;
+  byId("plant-id").value = plant.id;
+  byId("plant-name").value = plant.plant_name;
+  byId("area-name").value = plant.area_name || "";
+  byId("line-name").value = plant.line_name;
+  byId("station-name").value = plant.station_name;
+  byId("equipment-name").value = plant.equipment_name || "";
+  byId("camera-name").value = plant.camera_name || "";
+  byId("source-type").value = plant.source_type;
+  byId("source-uri").value = plant.source_uri || "";
+
+  const ver = byId("source-verification");
+  ver.textContent = plant.verification?.message || "Source not verified";
+  ver.dataset.verified = plant.verification?.verified ? "true" : "false";
+}
+
+function renderRecipes(recipes) {
+  const tbody = byId("recipes-tbody");
+  if (!recipes.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No recipes configured</td></tr>';
+    return;
+  }
+  tbody.replaceChildren(...recipes.map((r) => {
+    const tr = document.createElement("tr");
+    const nameCell = tr.insertCell();
+    nameCell.textContent = r.is_active ? `${r.name} (Active)` : r.name;
+    tr.insertCell().textContent = r.product_code;
+    tr.insertCell().textContent = r.risk_profile;
+    tr.insertCell().textContent = String((r.zones || []).length);
+
+    const actionsCell = tr.insertCell();
+    actionsCell.className = "table-actions";
+    if (!r.is_active) {
+      const actBtn = document.createElement("button");
+      actBtn.type = "button";
+      actBtn.className = "button button-small button-primary";
+      actBtn.textContent = "Activate";
+      actBtn.addEventListener("click", () => handleActivateRecipe(r.id));
+      actionsCell.appendChild(actBtn);
+    }
+    const dupBtn = document.createElement("button");
+    dupBtn.type = "button";
+    dupBtn.className = "button button-small button-secondary";
+    dupBtn.textContent = "Duplicate";
+    dupBtn.addEventListener("click", () => handleDuplicateRecipe(r.id));
+    actionsCell.appendChild(dupBtn);
+    return tr;
+  }));
+}
+
+function renderModels(models) {
+  const tbody = byId("models-tbody");
+  if (!models.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No trained versions yet</td></tr>';
+    return;
+  }
+  tbody.replaceChildren(...models.map((m) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = m.version_tag;
+    const gateCell = tr.insertCell();
+    gateCell.textContent = m.validation_passed ? "PASSED" : "REJECTED";
+    gateCell.dataset.result = m.validation_passed ? "PASS" : "FAIL";
+    const met = m.metrics || {};
+    const fmt = (v) => (v == null ? "—" : Number(v).toFixed(2));
+    tr.insertCell().textContent = `${fmt(met.f1)} / ${fmt(met.recall)} / ${fmt(met.fpr)}`;
+    tr.insertCell().textContent = m.status;
+    const actCell = tr.insertCell();
+    if (m.status === "deployed") {
+      actCell.textContent = "Active";
+    } else {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "button button-small button-primary";
+      btn.textContent = "Deploy";
+      btn.disabled = !m.validation_passed;
+      btn.addEventListener("click", () => handleDeployModel(m.id));
+      actCell.appendChild(btn);
+    }
+    return tr;
+  }));
+}
+
+function renderDrift(drift) {
+  if (!drift) return;
+  byId("drift-status").textContent = drift.status;
+  byId("drift-status").dataset.result = drift.status === "healthy" ? "PASS" : "FAIL";
+  byId("drift-luma").textContent = drift.luma_z == null ? "—" : `${drift.luma_z} σ`;
+  byId("drift-contrast").textContent = drift.contrast_z == null ? "—" : `${drift.contrast_z} σ`;
+  byId("drift-fail-rate").textContent = `${(Number(drift.fail_rate || 0) * 100).toFixed(1)}%`;
+  byId("drift-fpr").textContent = drift.false_reject_rate == null ? "No reviews yet" : `${(drift.false_reject_rate * 100).toFixed(1)}%`;
+  byId("drift-reasons").textContent = (drift.reasons || []).join(" ");
+
+  const tbody = byId("borderline-tbody");
+  const rows = drift.borderline_samples || [];
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No borderline captures in window</td></tr>';
+    return;
+  }
+  tbody.replaceChildren(...rows.map((s) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = s.part_id;
+    tr.insertCell().textContent = s.decision;
+    tr.insertCell().textContent = `${s.margin_pct}%`;
+    const linkCell = tr.insertCell();
+    if (s.decision === "FAIL" || s.decision === "ERROR") {
+      const a = document.createElement("a");
+      a.href = `/review/${s.id}/`;
+      a.className = "text-link";
+      a.textContent = s.reviewed ? "View review" : "Review";
+      linkCell.appendChild(a);
+    } else {
+      linkCell.textContent = "Monitor";
+    }
+    return tr;
+  }));
+}
+
+function drawZonesCanvas() {
+  const canvas = byId("roi-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (refImage && refImage.complete && refImage.naturalWidth > 0) {
+    ctx.drawImage(refImage, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = "#182026";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#9aa8b4";
+    ctx.font = "14px sans-serif";
+    ctx.fillText("Reference capture preview", 16, 28);
+  }
+
+  for (const z of currentZones) {
+    const x = z.x * canvas.width;
+    const y = z.y * canvas.height;
+    const w = z.w * canvas.width;
+    const h = z.h * canvas.height;
+    const isExclude = z.kind === "exclude";
+    ctx.fillStyle = isExclude ? "rgba(217, 56, 41, 0.28)" : "rgba(24, 148, 86, 0.22)";
+    ctx.strokeStyle = isExclude ? "#e04836" : "#189456";
+    ctx.lineWidth = 2;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "12px sans-serif";
+    ctx.fillText(`${z.name} (${z.kind})`, x + 4, Math.max(14, y + 14));
+  }
+
+  if (dragStart && dragCurrent) {
+    const x = Math.min(dragStart.x, dragCurrent.x);
+    const y = Math.min(dragStart.y, dragCurrent.y);
+    const w = Math.abs(dragCurrent.x - dragStart.x);
+    const h = Math.abs(dragCurrent.y - dragStart.y);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.setLineDash([]);
+  }
+}
+
+function renderZonesList() {
+  const list = byId("zones-list");
+  if (!currentZones.length) {
+    list.innerHTML = '<li class="empty-cell">Full frame active (no custom ROI or exclusion masks)</li>';
+    drawZonesCanvas();
+    return;
+  }
+  list.replaceChildren(...currentZones.map((z, idx) => {
+    const li = document.createElement("li");
+    li.className = "zone-item";
+    const info = document.createElement("span");
+    info.textContent = `${z.name} [${z.kind}] (${z.x.toFixed(2)}, ${z.y.toFixed(2)}, ${z.w.toFixed(2)}x${z.h.toFixed(2)})`;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "button button-small button-secondary";
+    del.textContent = "Remove";
+    del.addEventListener("click", () => {
+      currentZones.splice(idx, 1);
+      renderZonesList();
+    });
+    li.append(info, del);
+    return li;
+  }));
+  drawZonesCanvas();
+}
+
+async function loadOverview() {
+  try {
+    overviewState = await apiCall("/api/v1/plant/overview/");
+    const plant = activePlant();
+    const recipe = activeRecipe();
+    byId("active-recipe-badge").textContent = recipe ? `${recipe.name} (${recipe.product_code})` : "None";
+    renderPlantForm(plant);
+    renderRecipes(overviewState.recipes);
+    renderModels(overviewState.models);
+    renderDrift(overviewState.drift);
+    currentZones = (recipe?.zones || []).map((z) => ({ ...z }));
+    renderZonesList();
+
+    if (!refImage) {
+      refImage = new Image();
+      refImage.onload = drawZonesCanvas;
+      refImage.onerror = drawZonesCanvas;
+      refImage.src = overviewState.reference_image_url + "?t=" + Date.now();
+    }
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+
+async function handleActivateRecipe(id) {
+  try {
+    await apiCall(`/api/v1/plant/recipes/${id}/activate/`, {});
+    showNotice("Active recipe switched without restarting the station.");
+    await loadOverview();
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+
+async function handleDuplicateRecipe(id) {
+  try {
+    await apiCall(`/api/v1/plant/recipes/${id}/duplicate/`, {});
+    showNotice("Recipe duplicated.");
+    await loadOverview();
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+
+async function handleDeployModel(id) {
+  try {
+    await apiCall(`/api/v1/plant/models/${id}/deploy/`, {});
+    showNotice("Validated model deployed to active recipe.");
+    await loadOverview();
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+
+function initEvents() {
+  byId("new-plant-btn").addEventListener("click", () => {
+    byId("plant-id").value = "";
+    byId("plant-name").value = "";
+    byId("area-name").value = "";
+    byId("line-name").value = "";
+    byId("station-name").value = "";
+    byId("equipment-name").value = "";
+    byId("source-uri").value = "";
+    byId("plant-name").focus();
+  });
+
+  byId("plant-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiCall("/api/v1/plant/profiles/", {
+        id: byId("plant-id").value || undefined,
+        plant_name: byId("plant-name").value,
+        area_name: byId("area-name").value,
+        line_name: byId("line-name").value,
+        station_name: byId("station-name").value,
+        equipment_name: byId("equipment-name").value,
+        camera_name: byId("camera-name").value,
+        source_type: byId("source-type").value,
+        source_uri: byId("source-uri").value,
+      });
+      showNotice("Plant profile saved.");
+      await loadOverview();
+    } catch (err) {
+      showNotice(err.message, true);
+    }
+  });
+
+  byId("recipe-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const plant = activePlant();
+    try {
+      await apiCall("/api/v1/plant/recipes/", {
+        plant_id: plant?.id,
+        name: byId("recipe-name").value,
+        product_code: byId("recipe-sku").value,
+        inspection_type: byId("recipe-type").value,
+        risk_profile: byId("recipe-risk").value,
+        threshold_override: byId("recipe-threshold").value || null,
+        plc_dry_run: byId("recipe-dry-run").checked,
+      });
+      byId("recipe-form").reset();
+      byId("recipe-dry-run").checked = true;
+      showNotice("Inspection recipe created.");
+      await loadOverview();
+    } catch (err) {
+      showNotice(err.message, true);
+    }
+  });
+
+  byId("manual-zone-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const x = parseFloat(byId("mz-x").value);
+    const y = parseFloat(byId("mz-y").value);
+    const w = parseFloat(byId("mz-w").value);
+    const h = parseFloat(byId("mz-h").value);
+    const kind = byId("mz-kind").value;
+    const name = byId("mz-name").value.trim() || `Zone ${currentZones.length + 1}`;
+    currentZones.push({ id: `z-${Date.now()}`, name, kind, x, y, w, h, weight: 1.0 });
+    byId("mz-name").value = "";
+    renderZonesList();
+  });
+
+  byId("zone-clear-btn").addEventListener("click", () => {
+    currentZones = [];
+    renderZonesList();
+  });
+
+  byId("zone-save-btn").addEventListener("click", async () => {
+    const recipe = activeRecipe();
+    if (!recipe) return;
+    try {
+      await apiCall(`/api/v1/plant/recipes/${recipe.id}/zones/`, { zones: currentZones });
+      showNotice("Inspection zones saved to active recipe.");
+      await loadOverview();
+    } catch (err) {
+      showNotice(err.message, true);
+    }
+  });
+
+  byId("train-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const recipe = activeRecipe();
+    if (!recipe) return;
+    const btn = byId("train-submit");
+    btn.disabled = true;
+    try {
+      const mv = await apiCall(`/api/v1/plant/recipes/${recipe.id}/train/`, {
+        dataset_dir: byId("train-dataset").value,
+        protocol: byId("train-protocol").value,
+        version_tag: byId("train-tag").value.trim() || undefined,
+        min_f1: parseFloat(byId("gate-f1").value),
+        min_recall: parseFloat(byId("gate-recall").value),
+        max_fpr: parseFloat(byId("gate-fpr").value),
+      });
+      if (mv.validation_passed) {
+        showNotice(`Model ${mv.version_tag} passed validation gate and is ready to deploy.`);
+      } else {
+        showNotice(`Model ${mv.version_tag} rejected by validation gate: ${(mv.validation_gate?.reasons || []).join("; ")}`, true);
+      }
+      await loadOverview();
+    } catch (err) {
+      showNotice(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  byId("rollback-btn").addEventListener("click", async () => {
+    const recipe = activeRecipe();
+    if (!recipe) return;
+    try {
+      const mv = await apiCall(`/api/v1/plant/recipes/${recipe.id}/rollback/`, {});
+      showNotice(`Rolled back active recipe to validated model ${mv.version_tag}.`);
+      await loadOverview();
+    } catch (err) {
+      showNotice(err.message, true);
+    }
+  });
+
+  const canvas = byId("roi-canvas");
+  const relPos = (ev) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((ev.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((ev.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+  canvas.addEventListener("pointerdown", (ev) => {
+    dragStart = relPos(ev);
+    dragCurrent = dragStart;
+  });
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!dragStart) return;
+    dragCurrent = relPos(ev);
+    drawZonesCanvas();
+  });
+  canvas.addEventListener("pointerup", () => {
+    if (!dragStart || !dragCurrent) return;
+    const x = Math.min(dragStart.x, dragCurrent.x) / canvas.width;
+    const y = Math.min(dragStart.y, dragCurrent.y) / canvas.height;
+    const w = Math.abs(dragCurrent.x - dragStart.x) / canvas.width;
+    const h = Math.abs(dragCurrent.y - dragStart.y) / canvas.height;
+    dragStart = null;
+    dragCurrent = null;
+    if (w >= 0.03 && h >= 0.03) {
+      const kind = byId("zone-draw-kind").value;
+      currentZones.push({
+        id: `z-${Date.now()}`,
+        name: kind === "exclude" ? `Mask ${currentZones.length + 1}` : `ROI ${currentZones.length + 1}`,
+        kind,
+        x: Math.max(0, Math.min(0.99, x)),
+        y: Math.max(0, Math.min(0.99, y)),
+        w: Math.min(1 - x, w),
+        h: Math.min(1 - y, h),
+        weight: 1.0,
+      });
+      renderZonesList();
+    } else {
+      drawZonesCanvas();
+    }
+  });
+}
+
+initEvents();
+loadOverview();

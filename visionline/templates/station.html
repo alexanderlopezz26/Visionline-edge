@@ -17,6 +17,16 @@
       </div>
     </section>
 
+    <section id="active-profile-bar" class="active-profile-bar" aria-label="Active plant recipe" hidden>
+      <div class="active-profile-items">
+        <div class="active-profile-item"><span>Plant</span><strong id="ap-plant">—</strong></div>
+        <div class="active-profile-item"><span>Recipe</span><strong id="ap-recipe">—</strong></div>
+        <div class="active-profile-item"><span>Model</span><strong id="ap-model">—</strong></div>
+        <div class="active-profile-item"><span>Drift</span><strong id="ap-drift">—</strong></div>
+      </div>
+      <a class="text-link" href="{% url 'plant-studio' %}">Configure plant</a>
+    </section>
+
     <section class="panel replay-panel" aria-labelledby="replay-title">
       <div class="section-heading">
         <div><p class="section-kicker">01 Run control</p><h2 id="replay-title">Replay control</h2></div>

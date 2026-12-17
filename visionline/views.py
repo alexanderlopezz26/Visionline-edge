@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from . import station
+from . import plant_ops, station
 from .middleware import loopback_only  # noqa: F401
 from .models import Delivery, Inspection, Station
 
@@ -52,11 +52,32 @@ def counts():
 
 
 def state(row):
+    active_recipe = plant_ops.get_active_recipe()
+    deployed_mv = plant_ops.get_deployed_model(active_recipe)
+    drift = plant_ops.compute_drift_summary(active_recipe, window=30) if active_recipe is not None else None
+    profile_summary = None
+    if active_recipe is not None:
+        profile_summary = {
+            "plant": active_recipe.plant.plant_name,
+            "line": active_recipe.plant.line_name,
+            "station": active_recipe.plant.station_name,
+            "camera": active_recipe.plant.camera_name,
+            "source_type": active_recipe.plant.source_type,
+            "recipe_id": str(active_recipe.id),
+            "recipe_name": active_recipe.name,
+            "product_code": active_recipe.product_code,
+            "risk_profile": active_recipe.risk_profile,
+            "zone_count": len(active_recipe.zones or []),
+            "plc_dry_run": active_recipe.plc_dry_run,
+            "model_tag": deployed_mv.version_tag if deployed_mv else "default-env",
+            "drift_status": drift["status"] if drift else "healthy",
+        }
     return {
         "state": row.state, "run_id": row.run_id, "mode": row.mode, "position": row.position,
         "total": len(row.files), "pending": Delivery.objects.filter(status="pending").exists(),
         "clock": "worker" if station.worker_is_active(row, timezone.now()) else "browser",
         "counts": counts(),
+        "active_profile": profile_summary,
     }
 
 

@@ -41,6 +41,14 @@ function render(state, items) {
   for (const [key, value] of Object.entries(state.counts)) {
     node("count-" + key.toLowerCase()).textContent = String(value);
   }
+  const apBar = node("active-profile-bar");
+  if (apBar && state.active_profile) {
+    apBar.hidden = false;
+    node("ap-plant").textContent = `${state.active_profile.plant} / ${state.active_profile.station}`;
+    node("ap-recipe").textContent = `${state.active_profile.recipe_name} (${state.active_profile.product_code})`;
+    node("ap-model").textContent = state.active_profile.model_tag;
+    node("ap-drift").textContent = state.active_profile.drift_status;
+  }
   const latest = items[0];
   if (!latest) return;
   node("decision").textContent = latest.decision;
