@@ -1,18 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Cluster Unavailable for VisionLine Edge QA{% endblock %}
+{% block title %}{% if ui_lang == 'es' %}Clúster no disponible — VisionLine Edge QA{% else %}Cluster Unavailable for VisionLine Edge QA{% endif %}{% endblock %}
 {% block content %}
 <section class="auth-shell" aria-labelledby="db-down-title">
   <div class="panel auth-card">
-    <p class="eyebrow">Cluster connection required</p>
-    <h1 id="db-down-title">PostgreSQL cluster unavailable</h1>
-    <p class="page-description">
-      VisionLine could not reach its configured PostgreSQL database. Open the VisionLine desktop launcher or system tray menu to inspect cluster diagnostics, start the managed local cluster, or switch connection profiles.
-    </p>
+    <p class="eyebrow" data-i18n="db.unavailable.eyebrow">{% if ui_lang == 'es' %}Se requiere conexión al clúster{% else %}Cluster connection required{% endif %}</p>
+    <h1 id="db-down-title" data-i18n="db.unavailable.heading">{% if ui_lang == 'es' %}Clúster PostgreSQL no disponible{% else %}PostgreSQL cluster unavailable{% endif %}</h1>
+    <p class="page-description" data-i18n="db.unavailable.message">{% if ui_lang == 'es' %}VisionLine no pudo conectar con su base de datos PostgreSQL configurada. Abre el lanzador de escritorio de VisionLine o el menú de bandeja del sistema para revisar el diagnóstico del clúster, iniciar el clúster local administrado o cambiar los perfiles de conexión.{% else %}VisionLine could not reach its configured PostgreSQL database. Open the VisionLine desktop launcher or system tray menu to inspect cluster diagnostics, start the managed local cluster, or switch connection profiles.{% endif %}</p>
     <div class="actions">
-      <a class="button button-primary" href="/">Retry connection</a>
-      <a class="button button-secondary" href="{% url 'healthz' %}">View health JSON</a>
+      <a class="button button-primary" href="/" data-i18n="db.unavailable.retry">{% if ui_lang == 'es' %}Reintentar conexión{% else %}Retry connection{% endif %}</a>
+      <a class="button button-secondary" href="{% url 'healthz' %}" data-i18n="db.unavailable.health">{% if ui_lang == 'es' %}Ver estado JSON{% else %}View health JSON{% endif %}</a>
     </div>
   </div>
 </section>
 {% endblock %}
-{% block footer %}<span>VisionLine Edge QA</span><span>HTTP 503 Service Unavailable</span>{% endblock %}
+{% block footer %}<span>VisionLine Edge QA</span><span data-i18n="db.unavailable.footer">{% if ui_lang == 'es' %}HTTP 503 Servicio no disponible{% else %}HTTP 503 Service Unavailable{% endif %}</span>{% endblock %}

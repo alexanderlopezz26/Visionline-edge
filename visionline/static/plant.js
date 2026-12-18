@@ -169,7 +169,9 @@ function drawZonesCanvas() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#9aa8b4";
     ctx.font = "14px sans-serif";
-    ctx.fillText("Reference capture preview", 16, 28);
+    const i18n = window.VisionLineI18n;
+    const previewLabel = i18n ? i18n.translateText("Reference capture preview", i18n.getLanguage()) : "Reference capture preview";
+    ctx.fillText(previewLabel, 16, 28);
   }
 
   for (const z of currentZones) {
@@ -449,6 +451,10 @@ function initEvents() {
     }
   });
 }
+
+document.addEventListener("visionline:langchange", () => {
+  drawZonesCanvas();
+});
 
 initEvents();
 loadOverview();

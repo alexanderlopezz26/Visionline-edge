@@ -156,15 +156,26 @@ class loopback_only:
 
     def process_exception(self, request, exception):
         if isinstance(exception, (OperationalError, InterfaceError)):
+            from .ui_prefs import resolve_request_language
+
+            lang = resolve_request_language(request)
             if request.path.startswith("/api/") or request.path == "/healthz/":
+                msg = (
+                    "El clúster local de PostgreSQL no está disponible en este momento. Revisa el lanzador de VisionLine."
+                    if lang == "es"
+                    else "The local PostgreSQL cluster is currently unavailable. Check the VisionLine launcher."
+                )
                 return _apply_security_headers(
                     JsonResponse(
                         {
                             "status": "unavailable",
-                            "error": "The local PostgreSQL cluster is currently unavailable. Check the VisionLine launcher.",
+                            "code": "database_unavailable",
+                            "error": msg,
                         },
                         status=503,
                     )
                 )
-            return _apply_security_headers(render(request, "database_unavailable.html", status=503))
+            return _apply_security_headers(
+                render(request, "database_unavailable.html", {"ui_lang": lang}, status=503)
+            )
         return None

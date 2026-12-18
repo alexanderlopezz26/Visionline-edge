@@ -43,7 +43,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "APP_DIRS": True,
-    "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
+    "OPTIONS": {"context_processors": [
+        "django.template.context_processors.request",
+        "visionline.ui_prefs.ui_preferences_context",
+    ]},
 }]
 _DB_OPTIONS = {"connect_timeout": 3}
 if os.environ.get("VISIONLINE_DB_SSLMODE"):
