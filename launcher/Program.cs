@@ -85,6 +85,7 @@ namespace VisionLine.Launcher
             bool testMenu = false;
             string cliDataDir = "";
             string screenshotDir = "";
+            string cliLang = "";
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -100,6 +101,10 @@ namespace VisionLine.Launcher
                 {
                     screenshotDir = args[++i];
                 }
+                else if (string.Equals(args[i], "--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    cliLang = args[++i];
+                }
                 else if (string.Equals(args[i], "--data-dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
                     cliDataDir = args[++i];
@@ -108,6 +113,10 @@ namespace VisionLine.Launcher
 
             if (testMenu)
             {
+                if (!string.IsNullOrWhiteSpace(cliLang))
+                {
+                    LauncherUiPrefs.Language = LauncherUiPrefs.NormalizeLanguage(cliLang);
+                }
                 return RunMenuStressTest(screenshotDir);
             }
 
@@ -123,8 +132,11 @@ namespace VisionLine.Launcher
 
             if (!File.Exists(pythonExe) || !File.Exists(serverScript))
             {
+                LauncherUiPrefs.DetectOsDefault();
                 MessageBox.Show(
-                    "VisionLine portable package is incomplete.\n\nMissing runtime\\python.exe or app\\visionline_server.py.\nExtract the complete ZIP archive before launching.",
+                    LauncherUiPrefs.T(
+                        "VisionLine portable package is incomplete.\n\nMissing runtime\\python.exe or app\\visionline_server.py.\nExtract the complete ZIP archive before launching.",
+                        "El paquete portable de VisionLine está incompleto.\n\nFalta runtime\\python.exe o app\\visionline_server.py.\nExtrae el archivo ZIP completo antes de iniciar."),
                     "VisionLine Edge QA",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error
@@ -185,19 +197,20 @@ namespace VisionLine.Launcher
             int invoked = 0;
             var entries = new List<ModernMenuEntry>
             {
-                ModernMenuEntry.Action("Open VisionLine Window", "\uE8A7", delegate { invoked++; }, true, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open VisionLine Window", "Abrir ventana de VisionLine"), "\uE8A7", delegate { invoked++; }, true, false),
                 ModernMenuEntry.Separator(),
-                ModernMenuEntry.Action("Station & Cluster Status...", "\uE9D2", delegate { invoked++; }, false, false),
-                ModernMenuEntry.Action("PostgreSQL Cluster & Profiles...", "\uE968", delegate { invoked++; }, false, false),
-                ModernMenuEntry.Action("Remote Access (Cloudflare)...", "\uE774", delegate { invoked++; }, false, false),
-                ModernMenuEntry.Action("System Diagnostics...", "\uE9D9", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Station & Cluster Status...", "Estado de estación y clúster..."), "\uE9D2", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("PostgreSQL Cluster & Profiles...", "Clúster y perfiles PostgreSQL..."), "\uE968", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Remote Access (Cloudflare)...", "Acceso remoto (Cloudflare)..."), "\uE774", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Language & Theme...", "Idioma y tema..."), "\uE775", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("System Diagnostics...", "Diagnóstico del sistema..."), "\uE9D9", delegate { invoked++; }, false, false),
                 ModernMenuEntry.Separator(),
-                ModernMenuEntry.Action("Open Data Folder", "\uE8B7", delegate { invoked++; }, false, false),
-                ModernMenuEntry.Action("Open Server Logs", "\uE8A5", delegate { invoked++; }, false, false),
-                ModernMenuEntry.Action("Open in External Browser", "\uE774", delegate { invoked++; }, false, false),
-                ModernMenuEntry.Action("Restart VisionLine Service", "\uE72C", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open Data Folder", "Abrir carpeta de datos"), "\uE8B7", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open Server Logs", "Abrir registros del servidor"), "\uE8A5", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Open in External Browser", "Abrir en navegador externo"), "\uE774", delegate { invoked++; }, false, false),
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Restart VisionLine Service", "Reiniciar servicio VisionLine"), "\uE72C", delegate { invoked++; }, false, false),
                 ModernMenuEntry.Separator(),
-                ModernMenuEntry.Action("Stop VisionLine and Exit", "\uE7E8", delegate { invoked++; }, false, true)
+                ModernMenuEntry.Action(LauncherUiPrefs.T("Stop VisionLine and Exit", "Detener VisionLine y salir"), "\uE7E8", delegate { invoked++; }, false, true)
             };
 
             using (var menu = new ModernTrayMenu(entries))
@@ -229,7 +242,8 @@ namespace VisionLine.Launcher
                     if (!string.IsNullOrEmpty(screenshotDir) && cycle < 2)
                     {
                         Directory.CreateDirectory(screenshotDir);
-                        string file = Path.Combine(screenshotDir, dark ? "tray-menu-dark.png" : "tray-menu-light.png");
+                        string suffix = LauncherUiPrefs.Language;
+                        string file = Path.Combine(screenshotDir, (dark ? "tray-menu-dark-" : "tray-menu-light-") + suffix + ".png");
                         menu.SaveRenderToFile(file);
                     }
 
@@ -434,7 +448,7 @@ namespace VisionLine.Launcher
             AutoScaleMode = AutoScaleMode.Dpi;
             Icon = SystemIcons.Application;
 
-            bool dark = NativeTheme.IsWindowsDarkMode();
+            bool dark = LauncherUiPrefs.EffectiveDarkMode();
             BackColor = dark ? Color.FromArgb(13, 21, 25) : Color.FromArgb(243, 246, 247);
 
             _overlay = new Panel
@@ -445,22 +459,24 @@ namespace VisionLine.Launcher
 
             _statusLabel = new Label
             {
-                Text = "Starting VisionLine Edge QA...",
+                Text = LauncherUiPrefs.T("Starting VisionLine Edge QA...", "Iniciando VisionLine Edge QA..."),
                 Font = new Font("Segoe UI", 14f, FontStyle.Bold),
                 ForeColor = dark ? Color.FromArgb(236, 244, 247) : Color.FromArgb(17, 29, 34),
                 AutoSize = true
             };
             _detailLabel = new Label
             {
-                Text = "Checking local PostgreSQL cluster, vision model, and station service.",
+                Text = LauncherUiPrefs.T(
+                    "Checking local PostgreSQL cluster, vision model, and station service.",
+                    "Verificando el clúster local de PostgreSQL, modelo de visión y servicio de estación."),
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
                 ForeColor = dark ? Color.FromArgb(178, 197, 206) : Color.FromArgb(74, 93, 102),
                 AutoSize = true
             };
             _retryBtn = new Button
             {
-                Text = "Retry Connection",
-                Width = 150,
+                Text = LauncherUiPrefs.T("Retry Connection", "Reintentar conexión"),
+                Width = 160,
                 Height = 36,
                 Visible = false
             };
@@ -470,8 +486,8 @@ namespace VisionLine.Launcher
             };
             _fallbackBrowserBtn = new Button
             {
-                Text = "Open in External Browser",
-                Width = 190,
+                Text = LauncherUiPrefs.T("Open in External Browser", "Abrir en navegador externo"),
+                Width = 210,
                 Height = 36,
                 Visible = false
             };
@@ -487,10 +503,10 @@ namespace VisionLine.Launcher
             _overlay.Resize += delegate { LayoutOverlay(); };
 
             Controls.Add(_overlay);
-            HandleCreated += delegate { NativeTheme.ApplyWindowChrome(Handle, NativeTheme.IsWindowsDarkMode(), false); };
+            HandleCreated += delegate { NativeTheme.ApplyWindowChrome(Handle, LauncherUiPrefs.EffectiveDarkMode(), false); };
             Shown += delegate
             {
-                NativeTheme.ApplyWindowChrome(Handle, NativeTheme.IsWindowsDarkMode(), false);
+                NativeTheme.ApplyWindowChrome(Handle, LauncherUiPrefs.EffectiveDarkMode(), false);
                 LayoutOverlay();
             };
             FormClosing += delegate(object s, FormClosingEventArgs e)
@@ -522,6 +538,8 @@ namespace VisionLine.Launcher
             }
             _statusLabel.Text = heading;
             _detailLabel.Text = detail;
+            _retryBtn.Text = LauncherUiPrefs.T("Retry Connection", "Reintentar conexión");
+            _fallbackBrowserBtn.Text = LauncherUiPrefs.T("Open in External Browser", "Abrir en navegador externo");
             _retryBtn.Visible = showActions;
             _fallbackBrowserBtn.Visible = showActions;
             _overlay.Visible = true;
@@ -560,8 +578,10 @@ namespace VisionLine.Launcher
                         else
                         {
                             ShowStatus(
-                                "Station connection interrupted",
-                                "VisionLine could not reach the local station server. Click Retry or inspect diagnostics from the tray icon.",
+                                LauncherUiPrefs.T("Station connection interrupted", "Conexión con la estación interrumpida"),
+                                LauncherUiPrefs.T(
+                                    "VisionLine could not reach the local station server. Click Retry or inspect diagnostics from the tray icon.",
+                                    "VisionLine no pudo conectar con el servidor local de la estación. Pulsa Reintentar conexión o revisa el diagnóstico desde el icono de bandeja."),
                                 true
                             );
                         }
@@ -571,8 +591,10 @@ namespace VisionLine.Launcher
                 catch (Exception ex)
                 {
                     ShowStatus(
-                        "WebView2 runtime unavailable",
-                        "Embedded desktop view requires Microsoft Edge WebView2 (" + ex.Message + "). You can open VisionLine in your external browser.",
+                        LauncherUiPrefs.T("WebView2 runtime unavailable", "Runtime WebView2 no disponible"),
+                        LauncherUiPrefs.T(
+                            "Embedded desktop view requires Microsoft Edge WebView2 (" + ex.Message + "). You can open VisionLine in your external browser.",
+                            "La vista integrada de escritorio requiere Microsoft Edge WebView2 (" + ex.Message + "). Puedes abrir VisionLine en tu navegador externo."),
                         true
                     );
                     return;
@@ -582,6 +604,36 @@ namespace VisionLine.Launcher
             if (_webViewReady && !string.IsNullOrEmpty(_targetUrl))
             {
                 _webView.CoreWebView2.Navigate(_targetUrl);
+            }
+        }
+
+        public void SyncUiPreferences(string lang, string theme)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke((Action)delegate { SyncUiPreferences(lang, theme); });
+                return;
+            }
+            bool dark = LauncherUiPrefs.EffectiveDarkMode();
+            BackColor = dark ? Color.FromArgb(13, 21, 25) : Color.FromArgb(243, 246, 247);
+            _overlay.BackColor = BackColor;
+            _statusLabel.ForeColor = dark ? Color.FromArgb(236, 244, 247) : Color.FromArgb(17, 29, 34);
+            _detailLabel.ForeColor = dark ? Color.FromArgb(178, 197, 206) : Color.FromArgb(74, 93, 102);
+            _retryBtn.Text = LauncherUiPrefs.T("Retry Connection", "Reintentar conexión");
+            _fallbackBrowserBtn.Text = LauncherUiPrefs.T("Open in External Browser", "Abrir en navegador externo");
+            if (IsHandleCreated)
+            {
+                NativeTheme.ApplyWindowChrome(Handle, dark, false);
+            }
+            if (_webViewReady && _webView != null && _webView.CoreWebView2 != null)
+            {
+                string js = string.Format(
+                    "if(window.VisionLineI18n){{window.VisionLineI18n.setLanguage('{0}', false);}}" +
+                    "if(window.VisionLineTheme){{window.VisionLineTheme.setTheme('{1}', false);}}",
+                    lang == "es" ? "es" : "en",
+                    (theme == "light" || theme == "dark") ? theme : "system"
+                );
+                try { _webView.CoreWebView2.ExecuteScriptAsync(js); } catch { }
             }
         }
 
@@ -619,11 +671,11 @@ namespace VisionLine.Launcher
             _serverScript = serverScript;
             _dataDir = dataDir;
 
+            LauncherUiPrefs.Load(_dataDir);
             _mainWindow = new VisionLineWindow(Path.Combine(_dataDir, "webview2-profile"));
             _mainWindow.OpenInBrowserRequested += delegate { OpenInExternalBrowser(); };
             _mainWindow.RetryRequested += delegate { StartServerAndConnect(false); };
 
-            LauncherUiPrefs.Load(_dataDir);
             _trayMenu = new ModernTrayMenu(BuildMenuEntries());
             _trayMenu.ApplyThemeOverride(LauncherUiPrefs.ThemeOverride());
 
@@ -698,6 +750,7 @@ namespace VisionLine.Launcher
                 _trayMenu.SetEntries(BuildMenuEntries());
                 _trayMenu.ApplyThemeOverride(LauncherUiPrefs.ThemeOverride());
                 _tray.Text = LauncherUiPrefs.T("VisionLine Edge QA (Portable)", "VisionLine Edge QA (Portátil)");
+                _mainWindow.SyncUiPreferences(LauncherUiPrefs.Language, LauncherUiPrefs.Theme);
             }
         }
 
@@ -768,8 +821,10 @@ namespace VisionLine.Launcher
         private void StartServerAndConnect(bool firstRunCheck)
         {
             _mainWindow.ShowStatus(
-                "Starting VisionLine Edge QA...",
-                "Checking local PostgreSQL cluster, vision model, and station service.",
+                LauncherUiPrefs.T("Starting VisionLine Edge QA...", "Iniciando VisionLine Edge QA..."),
+                LauncherUiPrefs.T(
+                    "Checking local PostgreSQL cluster, vision model, and station service.",
+                    "Verificando el clúster local de PostgreSQL, modelo de visión y servicio de estación."),
                 false
             );
 
@@ -830,8 +885,8 @@ namespace VisionLine.Launcher
                     if (!serverUp)
                     {
                         _mainWindow.ShowStatus(
-                            "VisionLine service failed to start",
-                            "Review server logs in your data folder or click Retry.",
+                            LauncherUiPrefs.T("VisionLine service failed to start", "El servicio de VisionLine no pudo iniciar"),
+                            LauncherUiPrefs.T("Review server logs in your data folder or click Retry.", "Revisa los registros en tu carpeta de datos o pulsa Reintentar conexión."),
                             true
                         );
                         return;
@@ -839,8 +894,8 @@ namespace VisionLine.Launcher
                     if (!clusterOk && firstRunCheck)
                     {
                         _mainWindow.ShowStatus(
-                            "PostgreSQL cluster setup required",
-                            "Configure or auto-provision a local PostgreSQL cluster to continue.",
+                            LauncherUiPrefs.T("PostgreSQL cluster setup required", "Se requiere configurar el clúster PostgreSQL"),
+                            LauncherUiPrefs.T("Configure or auto-provision a local PostgreSQL cluster to continue.", "Configura o aprovisiona automáticamente un clúster local de PostgreSQL para continuar."),
                             true
                         );
                         OpenClusterProfilesDialog();
@@ -880,7 +935,8 @@ namespace VisionLine.Launcher
 
         private void ShowHealthDialog()
         {
-            string summary = "Server is not running.";
+            LauncherUiPrefs.Load(_dataDir);
+            string summary = LauncherUiPrefs.T("Server is not running.", "El servidor no está en ejecución.");
             if (_port > 0)
             {
                 try
@@ -905,11 +961,13 @@ namespace VisionLine.Launcher
                     }
                     else
                     {
-                        summary = "Could not reach local VisionLine health endpoint.";
+                        summary = LauncherUiPrefs.T(
+                            "Could not reach local VisionLine health endpoint.",
+                            "No se pudo conectar con el punto de estado local de VisionLine.");
                     }
                 }
             }
-            MessageBox.Show(summary, "VisionLine Station & Cluster Status", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(summary, LauncherUiPrefs.T("VisionLine Station & Cluster Status", "Estado de estación y clúster VisionLine"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private string FormatHealthJson(string jsonText)
@@ -920,19 +978,19 @@ namespace VisionLine.Launcher
                 var layers = doc["layers"] as Dictionary<string, object>;
                 var details = doc["details"] as Dictionary<string, object>;
                 var sb = new StringBuilder();
-                sb.AppendLine("Overall Status: " + doc["status"]);
-                sb.AppendLine("Process Started: " + layers["process_started"]);
-                sb.AppendLine("PostgreSQL Reachable: " + layers["database_reachable"] + " (" + details["database_version"] + ", " + details["database_latency_ms"] + " ms)");
-                sb.AppendLine("Schema Ready: " + layers["schema_ready"]);
-                sb.AppendLine("Vision Assets Ready: " + layers["vision_assets_ready"] + " (" + details["replay_images"] + " images)");
-                sb.AppendLine("Cluster Operational: " + layers["cluster_operational"]);
+                sb.AppendLine(LauncherUiPrefs.T("Overall Status: ", "Estado general: ") + doc["status"]);
+                sb.AppendLine(LauncherUiPrefs.T("Process Started: ", "Proceso iniciado: ") + layers["process_started"]);
+                sb.AppendLine(LauncherUiPrefs.T("PostgreSQL Reachable: ", "PostgreSQL accesible: ") + layers["database_reachable"] + " (" + details["database_version"] + ", " + details["database_latency_ms"] + " ms)");
+                sb.AppendLine(LauncherUiPrefs.T("Schema Ready: ", "Esquema listo: ") + layers["schema_ready"]);
+                sb.AppendLine(LauncherUiPrefs.T("Vision Assets Ready: ", "Activos de visión listos: ") + layers["vision_assets_ready"] + " (" + details["replay_images"] + LauncherUiPrefs.T(" images)", " imágenes)"));
+                sb.AppendLine(LauncherUiPrefs.T("Cluster Operational: ", "Clúster operativo: ") + layers["cluster_operational"]);
                 if (!string.IsNullOrEmpty(_activeRemoteUrl))
                 {
-                    sb.AppendLine("Remote Access: ACTIVE (" + _activeRemoteUrl + ")");
+                    sb.AppendLine(LauncherUiPrefs.T("Remote Access: ACTIVE (", "Acceso remoto: ACTIVO (") + _activeRemoteUrl + ")");
                 }
                 else
                 {
-                    sb.AppendLine("Remote Access: Disabled (loopback only)");
+                    sb.AppendLine(LauncherUiPrefs.T("Remote Access: Disabled (loopback only)", "Acceso remoto: Deshabilitado (solo loopback)"));
                 }
                 return sb.ToString();
             }
@@ -944,11 +1002,12 @@ namespace VisionLine.Launcher
 
         private void ShowDiagnosticsDialog()
         {
+            LauncherUiPrefs.Load(_dataDir);
             int code;
             string raw = RunBridgeCommand("--diagnostics-json", null, out code);
             MessageBox.Show(
-                string.IsNullOrEmpty(raw) ? "Diagnostics unavailable." : raw,
-                "VisionLine System Diagnostics",
+                string.IsNullOrEmpty(raw) ? LauncherUiPrefs.T("Diagnostics unavailable.", "Diagnóstico no disponible.") : raw,
+                LauncherUiPrefs.T("VisionLine System Diagnostics", "Diagnóstico del sistema VisionLine"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
             );
@@ -956,6 +1015,7 @@ namespace VisionLine.Launcher
 
         private void OpenClusterProfilesDialog()
         {
+            LauncherUiPrefs.Load(_dataDir);
             using (var form = new ClusterProfilesForm(this))
             {
                 if (form.ShowDialog(_mainWindow) == DialogResult.OK)
@@ -967,6 +1027,7 @@ namespace VisionLine.Launcher
 
         private void OpenRemoteAccessDialog()
         {
+            LauncherUiPrefs.Load(_dataDir);
             using (var form = new RemoteAccessForm(this))
             {
                 form.ShowDialog(_mainWindow);
@@ -995,12 +1056,16 @@ namespace VisionLine.Launcher
 
             if (string.IsNullOrEmpty(cfExe) || !File.Exists(cfExe))
             {
-                errorOut = "cloudflared.exe was not found. Place signed cloudflared.exe in the portable tools\\ folder or install Cloudflare Tunnel.";
+                errorOut = LauncherUiPrefs.T(
+                    "cloudflared.exe was not found. Place signed cloudflared.exe in the portable tools\\ folder or install Cloudflare Tunnel.",
+                    "No se encontró cloudflared.exe. Coloca un binario firmado de cloudflared.exe en tools\\ o instala Cloudflare Tunnel.");
                 return false;
             }
             if (!cfSigned)
             {
-                errorOut = "Refused to launch cloudflared.exe because its Windows Authenticode signature could not be verified as Cloudflare.";
+                errorOut = LauncherUiPrefs.T(
+                    "Refused to launch cloudflared.exe because its Windows Authenticode signature could not be verified as Cloudflare.",
+                    "Se rechazó iniciar cloudflared.exe porque no se pudo verificar su firma Authenticode de Cloudflare en Windows.");
                 return false;
             }
 
@@ -1053,8 +1118,12 @@ namespace VisionLine.Launcher
             {
                 StopTunnel();
                 errorOut = rateLimited429
-                    ? "Cloudflare Quick Tunnel rate-limited this IP (HTTP 429). Wait a few minutes or configure a Named Tunnel."
-                    : "Could not establish Cloudflare Quick Tunnel. Verify Internet connectivity and retry.";
+                    ? LauncherUiPrefs.T(
+                        "Cloudflare Quick Tunnel rate-limited this IP (HTTP 429). Wait a few minutes or configure a Named Tunnel.",
+                        "Cloudflare Quick Tunnel limitó temporalmente esta IP (HTTP 429). Espera unos minutos o configura un Named Tunnel.")
+                    : LauncherUiPrefs.T(
+                        "Could not establish Cloudflare Quick Tunnel. Verify Internet connectivity and retry.",
+                        "No se pudo establecer Cloudflare Quick Tunnel. Verifica la conexión a Internet e inténtalo de nuevo.");
                 return false;
             }
 
@@ -1068,14 +1137,18 @@ namespace VisionLine.Launcher
             if (!PushRemoteConfigToServer(true, host, credRecord))
             {
                 StopTunnel();
-                errorOut = "Failed to register remote hostname with local VisionLine server.";
+                errorOut = LauncherUiPrefs.T(
+                    "Failed to register remote hostname with local VisionLine server.",
+                    "No se pudo registrar el nombre de host remoto en el servidor local de VisionLine.");
                 return false;
             }
 
             if (!WaitForPublicTunnelReady(foundUrl, 30000))
             {
                 StopTunnel();
-                errorOut = "Cloudflare tunnel started, but the public HTTPS URL did not respond within 30 seconds.";
+                errorOut = LauncherUiPrefs.T(
+                    "Cloudflare tunnel started, but the public HTTPS URL did not respond within 30 seconds.",
+                    "El túnel de Cloudflare inició, pero la URL HTTPS pública no respondió en 30 segundos.");
                 return false;
             }
 
@@ -1211,9 +1284,9 @@ namespace VisionLine.Launcher
         public ClusterProfilesForm(VisionLineAppContext ctx)
         {
             _ctx = ctx;
-            Text = "PostgreSQL Cluster & Profiles";
-            Width = 520;
-            Height = 420;
+            Text = LauncherUiPrefs.T("PostgreSQL Cluster & Profiles", "Clúster y perfiles PostgreSQL");
+            Width = 540;
+            Height = 425;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -1227,13 +1300,13 @@ namespace VisionLine.Launcher
                 RowCount = 9,
                 AutoSize = true
             };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            var autoBtn = new Button { Text = "Auto-Provision Managed Local Cluster", Width = 290, Height = 36 };
+            var autoBtn = new Button { Text = LauncherUiPrefs.T("Auto-Provision Managed Local Cluster", "Aprovisionar clúster local automáticamente"), Width = 330, Height = 36 };
             autoBtn.Click += delegate
             {
-                _statusLabel.Text = "Provisioning local PostgreSQL cluster...";
+                _statusLabel.Text = LauncherUiPrefs.T("Provisioning local PostgreSQL cluster...", "Aprovisionando clúster local de PostgreSQL...");
                 Application.DoEvents();
                 int code;
                 string res = _ctx.InvokeBridge("--ensure-managed-postgres", null, out code);
@@ -1251,14 +1324,14 @@ namespace VisionLine.Launcher
             layout.Controls.Add(autoBtn, 0, 0);
             layout.SetColumnSpan(autoBtn, 2);
 
-            AddRow(layout, 1, "Host:", _hostBox);
-            AddRow(layout, 2, "Port:", _portBox);
-            AddRow(layout, 3, "Database:", _dbBox);
-            AddRow(layout, 4, "Username:", _userBox);
-            AddRow(layout, 5, "Password:", _passBox);
+            AddRow(layout, 1, LauncherUiPrefs.T("Host:", "Servidor:"), _hostBox);
+            AddRow(layout, 2, LauncherUiPrefs.T("Port:", "Puerto:"), _portBox);
+            AddRow(layout, 3, LauncherUiPrefs.T("Database:", "Base de datos:"), _dbBox);
+            AddRow(layout, 4, LauncherUiPrefs.T("Username:", "Usuario:"), _userBox);
+            AddRow(layout, 5, LauncherUiPrefs.T("Password:", "Contraseña:"), _passBox);
 
             var btnRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            var testBtn = new Button { Text = "Test Connection", Width = 135, Height = 34 };
+            var testBtn = new Button { Text = LauncherUiPrefs.T("Test Connection", "Probar conexión"), Width = 140, Height = 34 };
             testBtn.Click += delegate
             {
                 int code;
@@ -1266,7 +1339,7 @@ namespace VisionLine.Launcher
                 var parsed = _json.Deserialize<Dictionary<string, object>>(res);
                 _statusLabel.Text = Convert.ToString(parsed["message"]);
             };
-            var saveBtn = new Button { Text = "Save & Connect", Width = 135, Height = 34 };
+            var saveBtn = new Button { Text = LauncherUiPrefs.T("Save & Connect", "Guardar y conectar"), Width = 150, Height = 34 };
             saveBtn.Click += delegate
             {
                 int code;
@@ -1281,7 +1354,7 @@ namespace VisionLine.Launcher
                 DialogResult = DialogResult.OK;
                 Close();
             };
-            var closeBtn = new Button { Text = "Close", Width = 90, Height = 34 };
+            var closeBtn = new Button { Text = LauncherUiPrefs.T("Close", "Cerrar"), Width = 90, Height = 34 };
             closeBtn.Click += delegate { Close(); };
             btnRow.Controls.Add(testBtn);
             btnRow.Controls.Add(saveBtn);
@@ -1289,7 +1362,7 @@ namespace VisionLine.Launcher
             layout.Controls.Add(btnRow, 0, 6);
             layout.SetColumnSpan(btnRow, 2);
 
-            _statusLabel.MaximumSize = new Size(460, 0);
+            _statusLabel.MaximumSize = new Size(480, 0);
             layout.Controls.Add(_statusLabel, 0, 7);
             layout.SetColumnSpan(_statusLabel, 2);
 
@@ -1327,9 +1400,9 @@ namespace VisionLine.Launcher
         public RemoteAccessForm(VisionLineAppContext ctx)
         {
             _ctx = ctx;
-            Text = "Remote Access (Cloudflare Quick Tunnel)";
-            Width = 560;
-            Height = 360;
+            Text = LauncherUiPrefs.T("Remote Access (Cloudflare Quick Tunnel)", "Acceso remoto (Cloudflare Quick Tunnel)");
+            Width = 580;
+            Height = 365;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -1337,40 +1410,46 @@ namespace VisionLine.Launcher
             Padding = new Padding(16);
 
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6 };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             var intro = new Label
             {
-                Text = "Expose only the local VisionLine HTTP interface via an opt-in Cloudflare Quick Tunnel protected by a 256-bit VisionLine access credential. PostgreSQL is never exposed.",
+                Text = LauncherUiPrefs.T(
+                    "Expose only the local VisionLine HTTP interface via an opt-in Cloudflare Quick Tunnel protected by a 256-bit VisionLine access credential. PostgreSQL is never exposed.",
+                    "Expone únicamente la interfaz HTTP local de VisionLine mediante un Cloudflare Quick Tunnel opcional protegido por una credencial de acceso de 256 bits. PostgreSQL nunca se expone."),
                 AutoSize = true,
-                MaximumSize = new Size(500, 0)
+                MaximumSize = new Size(520, 0)
             };
             layout.Controls.Add(intro, 0, 0);
             layout.SetColumnSpan(intro, 2);
 
-            layout.Controls.Add(new Label { Text = "Public HTTPS URL:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+            layout.Controls.Add(new Label { Text = LauncherUiPrefs.T("Public HTTPS URL:", "URL HTTPS pública:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
             layout.Controls.Add(_urlBox, 1, 1);
-            layout.Controls.Add(new Label { Text = "256-bit Credential:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+            layout.Controls.Add(new Label { Text = LauncherUiPrefs.T("256-bit Credential:", "Credencial de 256 bits:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
             layout.Controls.Add(_credBox, 1, 2);
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            var startBtn = new Button { Text = "Start Quick Tunnel", Width = 145, Height = 36 };
-            var copyUrlBtn = new Button { Text = "Copy URL", Width = 95, Height = 36 };
-            var copyCredBtn = new Button { Text = "Copy Key", Width = 95, Height = 36 };
-            var stopBtn = new Button { Text = "Stop & Revoke", Width = 125, Height = 36 };
+            var startBtn = new Button { Text = LauncherUiPrefs.T("Start Quick Tunnel", "Iniciar túnel rápido"), Width = 155, Height = 36 };
+            var copyUrlBtn = new Button { Text = LauncherUiPrefs.T("Copy URL", "Copiar URL"), Width = 100, Height = 36 };
+            var copyCredBtn = new Button { Text = LauncherUiPrefs.T("Copy Key", "Copiar clave"), Width = 105, Height = 36 };
+            var stopBtn = new Button { Text = LauncherUiPrefs.T("Stop & Revoke", "Detener y revocar"), Width = 140, Height = 36 };
 
             startBtn.Click += delegate
             {
                 startBtn.Enabled = false;
-                _statusLabel.Text = "Starting cloudflared (HTTP/2), awaiting tunnel registration and live HTTPS probe...";
+                _statusLabel.Text = LauncherUiPrefs.T(
+                    "Starting cloudflared (HTTP/2), awaiting tunnel registration and live HTTPS probe...",
+                    "Iniciando cloudflared (HTTP/2), esperando registro del túnel y comprobación HTTPS en vivo...");
                 Application.DoEvents();
                 string url, cred, err;
                 if (_ctx.StartQuickTunnel(out url, out cred, out err))
                 {
                     _urlBox.Text = url;
                     _credBox.Text = cred;
-                    _statusLabel.Text = "Remote access verified and ready over HTTPS.";
+                    _statusLabel.Text = LauncherUiPrefs.T(
+                        "Remote access verified and ready over HTTPS.",
+                        "Acceso remoto verificado y listo por HTTPS.");
                 }
                 else
                 {
@@ -1380,11 +1459,19 @@ namespace VisionLine.Launcher
             };
             copyUrlBtn.Click += delegate
             {
-                if (!string.IsNullOrEmpty(_urlBox.Text)) { Clipboard.SetText(_urlBox.Text); }
+                if (!string.IsNullOrEmpty(_urlBox.Text))
+                {
+                    Clipboard.SetText(_urlBox.Text);
+                    _statusLabel.Text = LauncherUiPrefs.T("Public URL copied to clipboard.", "URL pública copiada al portapapeles.");
+                }
             };
             copyCredBtn.Click += delegate
             {
-                if (!string.IsNullOrEmpty(_credBox.Text)) { Clipboard.SetText(_credBox.Text); }
+                if (!string.IsNullOrEmpty(_credBox.Text))
+                {
+                    Clipboard.SetText(_credBox.Text);
+                    _statusLabel.Text = LauncherUiPrefs.T("Remote access key copied to clipboard.", "Clave de acceso remoto copiada al portapapeles.");
+                }
             };
             stopBtn.Click += delegate
             {
@@ -1393,7 +1480,9 @@ namespace VisionLine.Launcher
                 _ctx.InvokeBridge("--remote-revoke-credential", null, out code);
                 _urlBox.Text = "";
                 _credBox.Text = "";
-                _statusLabel.Text = "Remote tunnel stopped and credential revoked.";
+                _statusLabel.Text = LauncherUiPrefs.T(
+                    "Remote tunnel stopped and credential revoked.",
+                    "Túnel remoto detenido y credencial revocada.");
             };
 
             actions.Controls.Add(startBtn);
@@ -1403,12 +1492,12 @@ namespace VisionLine.Launcher
             layout.Controls.Add(actions, 0, 3);
             layout.SetColumnSpan(actions, 2);
 
-            _statusLabel.MaximumSize = new Size(500, 0);
+            _statusLabel.MaximumSize = new Size(520, 0);
             _urlBox.Text = _ctx.ActiveRemoteUrl;
             _credBox.Text = _ctx.ActiveRemoteCredential;
             _statusLabel.Text = string.IsNullOrEmpty(_ctx.ActiveRemoteUrl)
-                ? "Remote access is currently disabled (loopback only)."
-                : "Remote access is active.";
+                ? LauncherUiPrefs.T("Remote access is currently disabled (loopback only).", "El acceso remoto está deshabilitado actualmente (solo loopback).")
+                : LauncherUiPrefs.T("Remote access is active.", "El acceso remoto está activo.");
             layout.Controls.Add(_statusLabel, 0, 4);
             layout.SetColumnSpan(_statusLabel, 2);
 
@@ -1453,7 +1542,7 @@ namespace VisionLine.Launcher
         private bool? _themeOverride;
         private DateTime _lastDismissUtc = DateTime.MinValue;
 
-        private const int MenuWidth = 286;
+        private const int MenuWidth = 336;
         private const int PaddingX = 8;
         private const int PaddingY = 8;
         private const int ItemHeight = 36;
@@ -1718,6 +1807,22 @@ namespace VisionLine.Launcher
         public static string Language = "en";
         public static string Theme = "system";
 
+        public static void DetectOsDefault()
+        {
+            try
+            {
+                string iso = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+                Language = string.Equals(iso, "es", StringComparison.OrdinalIgnoreCase) ? "es" : "en";
+            }
+            catch { Language = "en"; }
+        }
+
+        public static bool EffectiveDarkMode()
+        {
+            bool? ov = ThemeOverride();
+            return ov.HasValue ? ov.Value : NativeTheme.IsWindowsDarkMode();
+        }
+
         public static string NormalizeLanguage(string value)
         {
             return string.Equals((value ?? "").Trim(), "es", StringComparison.OrdinalIgnoreCase) ? "es" : "en";
@@ -1746,7 +1851,11 @@ namespace VisionLine.Launcher
             try
             {
                 string path = Path.Combine(dataDir, "config", "ui-preferences.json");
-                if (!File.Exists(path)) { return; }
+                if (!File.Exists(path))
+                {
+                    DetectOsDefault();
+                    return;
+                }
                 var ser = new JavaScriptSerializer();
                 var map = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(path, Encoding.UTF8));
                 if (map == null) { return; }

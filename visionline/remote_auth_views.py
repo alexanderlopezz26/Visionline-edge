@@ -131,3 +131,37 @@ def remote_logout(request):
     response = HttpResponseRedirect("/remote-auth/", status=303)
     response.delete_cookie(REMOTE_COOKIE_NAME, path="/")
     return response
+
+
+@require_http_methods(["GET", "POST"])
+def ui_preferences(request):
+    """Read or persist local UI language/theme preferences shared with the desktop launcher."""
+    import json
+    from .ui_prefs import VALID_LANGUAGES, get_ui_preferences, save_ui_preferences
+
+    if request.method == "GET":
+        prefs = get_ui_preferences()
+        return JsonResponse(prefs)
+
+    try:
+        payload = json.loads((request.body or b"{}").decode("utf-8"))
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "Expected a JSON object.", "code": "invalid_json"}, status=400)
+    except (UnicodeDecodeError, ValueError):
+        return JsonResponse({"error": "Expected a JSON object.", "code": "invalid_json"}, status=400)
+
+    lang = payload.get("language")
+    theme = payload.get("theme")
+    if lang is not None and str(lang).strip().lower() not in VALID_LANGUAGES:
+        return JsonResponse({"error": "Unsupported language.", "code": "invalid_language"}, status=400)
+
+    saved = save_ui_preferences(language=lang, theme=theme)
+    response = JsonResponse(saved)
+    response.set_cookie(
+        "visionline_lang",
+        str(saved["language"]),
+        max_age=31536000,
+        path="/",
+        samesite="Lax",
+    )
+    return response

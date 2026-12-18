@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Access denied — VisionLine Edge QA{% endblock %}
+{% block content %}
+<section class="auth-shell" aria-labelledby="err403-title">
+  <div class="panel auth-card">
+    <p class="eyebrow">HTTP 403</p>
+    <h1 id="err403-title">Access denied</h1>
+    <p class="page-description">You do not have permission to access this station resource.</p>
+    <div class="actions">
+      <a class="button button-primary" href="/">Back to station</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
