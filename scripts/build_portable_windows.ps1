@@ -145,10 +145,20 @@ try {
         Copy-Item -LiteralPath $entry.FullName -Destination $appRoot -Recurse -Force
     }
 
-    foreach ($relative in @(".github", ".gitignore", "tests", "launcher", "dist", "scripts\build_portable_windows.ps1")) {
+    foreach ($relative in @(
+        ".github", ".gitignore", ".gitattributes", "tests", "launcher", "dist",
+        "scripts\build_portable_windows.ps1", "AGENTS.md", "DESIGN.md",
+        "PORTFOLIO_GUIDE.md", "PROJECT_PLAN.md", "TASKS.md"
+    )) {
         $path = Join-Path $appRoot $relative
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Recurse -Force
+        }
+    }
+
+    foreach ($forbidden in @("AGENTS.md", "DESIGN.md", "PORTFOLIO_GUIDE.md", "PROJECT_PLAN.md", "TASKS.md", ".github")) {
+        if (Test-Path -LiteralPath (Join-Path $appRoot $forbidden)) {
+            throw ("Forbidden internal development artifact found in portable payload: {0}" -f $forbidden)
         }
     }
 

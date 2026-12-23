@@ -1,0 +1,68 @@
+name: Release Portable Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows-portable:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python for wheel download
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.14"
+
+      - name: Build Windows portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = Join-Path $env:RUNNER_TEMP "visionline-release-output"
+          .\scripts\build_portable_windows.ps1 -OutputDirectory $out
+
+      - name: Publish or update GitHub Release with portable assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:GITHUB_REF_NAME
+          $out = Join-Path $env:RUNNER_TEMP "visionline-release-output"
+          $zip = Join-Path $out "VisionLine-Portable-Windows-x64.zip"
+          $checksum = "$zip.sha256"
+          if (-not (Test-Path -LiteralPath $zip)) { throw "Portable ZIP was not generated." }
+          if (-not (Test-Path -LiteralPath $checksum)) { throw "SHA-256 checksum file is missing." }
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sizeMb = [math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 1)
+
+          $notes = @"
+          ## VisionLine Edge QA $tag — Portable Windows x64 & Full ES/EN Internationalization
+
+          ### Español
+          - **Paquete portable Windows x64 (`VisionLine-Portable-Windows-x64.zip`, $sizeMb MB)**: CPython 3.14.11 embebido, lanzador nativo de bandeja (`VisionLine.exe` + WebView2), detector de anomalías en CPU (`v1`/`v2`), estudio de planta/recetas con ROIs normalizados, puertas de validación, rollback y monitoreo de drift.
+          - **Internacionalización completa ES / EN**: estación HMI, estudio de planta, recuperación HTTP 503 y menú nativo de bandeja localizados en español e inglés.
+          - **SHA-256 (`VisionLine-Portable-Windows-x64.zip`)**: ``$hash``
+
+          ### English
+          - **Self-contained Windows x64 portable package (`VisionLine-Portable-Windows-x64.zip`, $sizeMb MB)**: embedded CPython 3.14.11, native WebView2 system-tray launcher (`VisionLine.exe`), CPU anomaly detector (`v1`/`v2`), plant/recipe studio with normalized ROIs, validation gates, rollback, and drift monitoring.
+          - **Full ES / EN internationalization**: station HMI, plant studio, localized HTTP 503 recovery, and native tray launcher in Spanish and English.
+          - **SHA-256 (`VisionLine-Portable-Windows-x64.zip`)**: ``$hash``
+          "@
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip $checksum --clobber
+            gh release edit $tag --notes $notes --latest
+          } else {
+            gh release create $tag $zip $checksum --title "VisionLine Edge QA $tag — Portable Windows x64 & Full ES/EN Internationalization" --notes $notes --latest
+          }

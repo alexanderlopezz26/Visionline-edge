@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from django.db.utils import OperationalError
-from django.test import Client, override_settings
+from django.test import Client
 
 from visionline import cluster, middleware, remote_access, runtime_paths
 from visionline_server import _ControlMiddleware

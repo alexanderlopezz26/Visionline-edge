@@ -16,7 +16,6 @@ from django.utils import timezone
 from .dataset import IMAGE_SUFFIXES, SEED, images, rates
 from .models import Inspection, InspectionRecipe, InspectionReview, ModelVersion, PlantProfile
 from .vision import (
-    PROTOCOL,
     PROTOCOL_V2,
     SUPPORTED_PROTOCOLS,
     Detector,

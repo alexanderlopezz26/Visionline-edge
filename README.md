@@ -1,122 +1,105 @@
-# VisionLine Edge QA
+# VisionLine Edge QA — Estación de Inspección Visual Industrial y Gestión de Recetas
 
-VisionLine runs a simulated visual inspection station on Windows. A CPU anomaly detector learns the appearance of normal parts. The operator replays images through a Django API, reviews individual decisions, and follows each delivery to an in-process controller. PostgreSQL stores the inspection, image fingerprint, model version and communication history.
+[![VisionLine CI](https://github.com/alexanderlopezz26/Visionline-edge/actions/workflows/ci.yml/badge.svg)](https://github.com/alexanderlopezz26/Visionline-edge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/alexanderlopezz26/Visionline-edge)](https://github.com/alexanderlopezz26/Visionline-edge/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.14–3.15](https://img.shields.io/badge/Python-3.14%E2%80%933.15-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Platform: Windows x64](https://img.shields.io/badge/Portable-Windows%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/alexanderlopezz26/Visionline-edge/releases/latest)
 
-The project demonstrates normal-only model calibration, transactional inspection records, and ACK correlation across an IT/OT boundary represented by a local simulator. The [portfolio guide in Spanish](PORTFOLIO_GUIDE.md) walks through those decisions and includes interview questions and hands-on exercises.
+**Idioma / Language:** [Español](README.md) · [English](README.en.md)
 
-## Run from a clean copy
+**VisionLine Edge QA** es una estación local de inspección visual industrial construida con **Django**, **PostgreSQL 18** y un detector de anomalías en **CPU** (entrenado solo con piezas normales). Permite gestionar plantas, líneas y recetas con máscaras ROI normalizadas, entrenar y desplegar versiones de modelo bajo puertas de validación con rollback en 1 clic, monitorear *drift*, revisar excepciones humanas y trazar cada entrega ACK/reintento contra un controlador simulado. Incluye **interfaz bilingüe completa (Español / English)** y distribución portable para Windows x64.
 
-Use Python 3.15.2, PostgreSQL 18 command-line tools and PowerShell 5.1 or later. Run these commands from the repository root. If the Windows py launcher is unavailable, create the virtual environment with your installed Python 3.15 executable.
+---
 
-CPython 3.15.2 on Windows x64 is the verified runtime. Django 6.1.3 and NumPy 2.5.5 declare Python 3.12 or later support; runtime testing covers 3.15.2. See the [Django support matrix](https://docs.djangoproject.com/en/6.1/releases/6.1/#python-compatibility) and [NumPy wheels](https://pypi.org/project/numpy/2.5.5/#files).
+## Capacidades principales
+
+| Módulo | Descripción |
+| --- | --- |
+| **Detección de anomalías en CPU (`v1` / `v2`)** | Calibración solo con piezas normales, umbral congelado, detector fotométrico multiescala + gradiente (`v2`) y ejecución *fail-closed* ante imágenes corruptas (`ERROR` sin puntaje). |
+| **Estudio de planta y recetas (`/plant/`)** | Jerarquía planta/línea/estación/receta, zonas visuales ROI y exclusión normalizadas `[0..1]`, entrenamiento con puerta de validación (`F1`/`FPR`), despliegue versionado, rollback y monitoreo de *drift*. |
+| **Estación HMI y reloj desacoplado** | Inspección individual o por lotes (`replay`), historial de corridas (`/replays/`), reloj en navegador o proceso en segundo plano (`manage.py runstation`). |
+| **Frontera IT/OT y trazabilidad** | Simulador de controlador con escenarios `Normal ACK`, `Disconnected` y timeouts; deduplicación por UUID, reintentos acotados y auditoría transaccional en PostgreSQL 18. |
+| **Cola de excepciones (`/review/`)** | Revisión humana de `FAIL` y `ERROR` conservando el resultado original de máquina, evidencia visual, puntaje y disposición auditada. |
+| **Portable Windows x64 (ES / EN)** | Paquete `VisionLine-Portable-Windows-x64.zip` con CPython 3.14.11 embebido y lanzador nativo de bandeja (`VisionLine.exe` + WebView2). |
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    Launcher["Windows Tray Launcher\n(VisionLine.exe + WebView2)"] --> Django["Django HMI, Plant Studio\n& /api/v1/ (ES/EN)"]
+    Browser["Operator & Engineer UI"] <--> Django
+    Django --> Vision["CPU Anomaly Detector\nvision.py (v1 / v2 + ROIs)"]
+    Django --> Plant["Recipe, Training & Drift\nplant_ops.py (Gate & Rollback)"]
+    Django --> Station["Station & Replay Clock\nstation.py · replays.py · runstation"]
+    Station --> PLC["Simulated OT Controller\ncontroller.py (ACK / Retry / Dedup)"]
+    Django & Station & Plant <--> PG[("PostgreSQL 18\nInspections, Models & Audit")]
+```
+
+Consulta los contratos de API en [ARCHITECTURE.md](ARCHITECTURE.md) *(en inglés)*, el mapa navegable offline en [docs/architecture-map.html](docs/architecture-map.html), la plataforma de planta en [docs/industrial-platform.md](docs/industrial-platform.md) *(en inglés)*, la evaluación en [docs/evaluation.md](docs/evaluation.md) *(en inglés)* y los datasets en [docs/datasets-manifest.md](docs/datasets-manifest.md) *(en inglés)*.
+
+---
+
+## Evaluación empírica (MVTec AD bottle)
+
+Evaluación reproducible con verificación SHA-256 del archivo fuente sobre **83 imágenes oficiales** de MVTec AD *bottle* (CC BY-NC-SA 4.0; ver [docs/evaluation.md](docs/evaluation.md) *(en inglés)*):
+
+| Métrica (modelo congelado en CPU) | Resultado |
+| --- | ---: |
+| **AUROC** | **0.9444** |
+| **Anomalías detectadas (umbral calibrado)** | **47 / 63** |
+| **Falsos positivos en normales** | **1 / 20** |
+| **Latencia de inferencia p95 (CPU)** | **18.60 ms** |
+| **Latencia API + BD p95** | **95.72 ms** |
+
+---
+
+## Uso rápido — Portable para Windows (sin instalación)
+
+1. Descarga **`VisionLine-Portable-Windows-x64.zip`** y su archivo `.sha256` desde [GitHub Releases](https://github.com/alexanderlopezz26/Visionline-edge/releases/latest).
+2. Extrae la carpeta completa y ejecuta **`VisionLine.exe`**.
+3. Configura PostgreSQL 18 desde el asistente inicial (credenciales cifradas con DPAPI) y abre la estación (`/`) o el estudio de planta (`/plant/`).
+
+---
+
+## Inicio rápido para desarrollo (código fuente)
+
+Requiere **CPython 3.15.2** (Windows x64) y **PostgreSQL 18**:
 
 ```powershell
 py -3.15 -m venv .venv
-$python = '.\.venv\Scripts\python.exe'
-& $python -m pip install --only-binary=:all: -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-dev.txt
 .\ABRIR-VISIONLINE.cmd
 ```
 
-The launcher checks the project virtual environment and dependencies, then verifies PostgreSQL before applying migrations. On a clean copy with no existing database configuration, it creates a dedicated PostgreSQL cluster on 127.0.0.1 using port 56387 and stores generated credentials only in the ignored .env. It creates the synthetic demo and frozen model only when both are absent. Existing demo images or model files are never overwritten. If a partial or custom local dataset is present, the launcher stops and explains what is missing rather than replacing it. The clean demo replay has 25 synthetic inputs, including normal parts, defects and one corrupted image.
-
-The Django server binds only to 127.0.0.1:8000, serves local static files with --insecure while DEBUG remains disabled, and opens the station in your default browser after the health check succeeds. Keep the PowerShell window open while using VisionLine. Press Ctrl+C in that window to stop Django. The PostgreSQL service remains running; stop only the project-managed cluster when you are finished with .\scripts\local-db.ps1 -Action Stop. Starting it again is safe when it is already running.
-
-To use an existing PostgreSQL service, create a non-admin visionline login and give it ownership of databases named visionline and test_visionline. Set VISIONLINE_DB_PASSWORD, VISIONLINE_SECRET, and optionally VISIONLINE_DB_PORT in the current PowerShell environment or ignored .env. With an external database configuration present, the launcher will not initialize a second local cluster; it waits for PostgreSQL at 127.0.0.1 on the configured port.
-
-The launcher does not install packages, download datasets, access external hosts, expose the application to a LAN, or connect to a physical controller. Use .\scripts\open-visionline.ps1 -AppPort 8001 to choose a different local web port.
-
-## Inspect one image
-
-Open **Inspect one image**, choose a source image, enter its part ID and select **Inspect image**. With the synthetic demo and Normal ACK, try `000.png` and then the corrupt fixture `024.png`. The first produces a PASS and preview. The second records an ERROR with no score. **Open inspection record** opens the saved result, delivery status and attempt history for that submission. The station's top navigation keeps replay history and exception review in the same tab. Individual inspections also appear in recent history and lifetime counts.
-
-If the response is interrupted, leave the tab open and retry with the same part ID and image. The station reuses the request UUID and retrieves the existing record if the first submission reached the database. After a confirmed result, another submission starts a new inspection. Close and reopen the panel to refresh the source filenames if the directory changes.
-
-## Keep a replay running without the browser
-
-Apply migrations first. With the station server running, use this command in a second PowerShell terminal at the repository root.
+Para ejecutar el reloj de estación desacoplado del navegador o correr pruebas y benchmark:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py runstation
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe manage.py benchmark artifacts/system-demo-report.json --samples 100 --warmup 10
 ```
 
-Use the same database, model and replay directory settings in both terminals. When the station displays **Process clock**, start a replay, close the browser tab, and reopen the station to see the saved progress. The process also handles pending controller retries. Press **Ctrl+C** to stop the process. After its last tick ages out, an open station tab shows **Browser clock** and drives replay as before. Without either clock, progress waits in PostgreSQL. Restarting the command resumes it and expires old delivery deadlines.
+---
 
-## Trace a replay run
+## API REST (`/api/v1/`)
 
-Run `& $python manage.py migrate` after updating an existing checkout. Start and stop one synthetic replay, then start another and let it finish. Open **Replay history** from the station's top navigation to compare the two runs. The detail page shows the planned filenames and processed count, the result and delivery totals, and links from failed or errored inspections to their review.
+| Método | Ruta | Propósito |
+| --- | --- | --- |
+| `GET`, `POST` | `/api/v1/inspections/` y `/api/v1/inspections/{key}/` | Enviar inspección idempotente y consultar resultado/entregas |
+| `GET` | `/api/v1/station/status/`, `/inputs/`, `/metrics/` | Estado de estación, imágenes disponibles y métricas |
+| `POST` | `/api/v1/station/commands/` | Iniciar/detener replay o cambiar escenario del controlador |
+| `GET`, `POST` | `/api/v1/plant/profiles/`, `/recipes/`, `/overview/` | Gestión de plantas, estaciones y recetas |
+| `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configurar ROIs, entrenar con puerta de validación, activar y revertir |
+| `GET` | `/api/v1/plant/drift/` | Reporte de *drift* de luminancia, contraste y tasa de rechazo |
 
-Each outcome bar uses the full planned lot as its denominator. An image with a processing error counts under ERROR. Images still waiting or left over when a run stops count under Unprocessed. Run history begins with replays started after the history migration. Earlier and standalone inspections remain available through the original inspection API and exception queue.
+---
 
-Open the [offline architecture map](docs/architecture-map.html) from a local copy for a clickable source walkthrough.
+## CI, alcance y licencias
 
-## Review inspection exceptions
+- **CI (`.github/workflows/ci.yml`)**: ejecuta **Ruff**, `pip check`, chequeos/migraciones de Django sobre **PostgreSQL 18**, Playwright Chromium E2E + `pytest` con cobertura (`pytest-cov`), y validación del paquete portable Windows x64. Ver [docs/ci-cd.md](docs/ci-cd.md) *(en inglés)*.
+- **Alcance**: el detector en CPU asume iluminación estable y piezas alineadas; todas las salidas de controlador son simuladas localmente en `127.0.0.1` (*dry-run* seguro).
 
-When upgrading from v0.1.0, run `manage.py migrate` using the project virtual environment. The new queue includes earlier FAIL and ERROR inspections.
-
-1. Run the synthetic replay and open **Exception review** from the station's top navigation. Filter the queue by station decision or review state.
-2. Open a FAIL and compare its saved preview, score, threshold, model reference, and delivery with the evidence available to the reviewer.
-3. Record a disposition, reviewer name or initials, and a short rationale. Find the entry under **Reviewed**. The page preserves the original machine result and the recorded human disposition.
-
-The disposition documents a single investigation on the local workstation. Reviewer names are self-reported. Machine decisions and model evaluation continue to use the frozen baseline and its original results.
-
-## Continuous integration and release process
-
-GitHub Actions runs the reproducible quality gate on pull requests targeting `main` and on pushes to `main`. The workflow provisions a disposable PostgreSQL 18 service, installs the pinned development requirements, checks dependency consistency and Django configuration, validates migrations, compiles the project, installs Playwright-managed Chromium, and runs the complete test suite including browser journeys.
-
-CI uses synthetic fixtures only. It does not download MVTec AD, train a model, access a developer database, or use production credentials. The browser runner uses bundled Chromium in CI; local browser acceptance defaults to Microsoft Edge.
-
-See [CI/CD and source releases](docs/ci-cd.md) for the workflow, security boundaries, and manual release process. Continuous deployment is intentionally disabled: this product is a loopback-only workstation with local PostgreSQL, model artifacts, and operator-selected image inputs, not an approved public or hosted service.
-
-## Tests and benchmark
-
-```powershell
-& $python -m pytest --reuse-db
-$env:VISIONLINE_BROWSER = '1'
-& $python -m pytest --reuse-db
-& $python manage.py benchmark artifacts/system-demo-report.json --samples 100 --warmup 10
-```
-
-The browser test uses an installed Microsoft Edge. The benchmark writes inspection and delivery rows to the station database. Finish active deliveries, close the operator page, and stop `runstation` before running it. Allow two seconds for the process heartbeat to expire. Use a new report path on subsequent runs. The in-process Django client measures request and database latency and simulator response.
-
-## Compare patch scales on synthetic captures
-
-To compare the deployed score with an experimental two-scale score on held-out synthetic captures, run `& $python -m visionline.experiment artifacts/patch-study.json` with a new output path. See the [experiment protocol](docs/evaluation.md#synthetic-patch-scale-experiment).
-
-For an independent dataset, use the [local capture workflow](docs/independent-captures.md) to label images by group, freeze the RGB and local-contrast recipes, then evaluate both on the same held-out captures.
-
-## MVTec AD bottle
-
-Obtain the 148 MB bottle archive from the [MVTec AD publisher](https://www.mvtec.com/research-teaching/datasets/mvtec-ad/downloads). Use the included publisher terms and attribution under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Keep images, trained artifacts and per-image reports local. The synthetic demo runs independently of MVTec.
-
-```powershell
-tar -xf data/bottle.tar.xz -C data
-& $python -m visionline.dataset freeze data/bottle artifacts/bottle-v1.json --kind mvtec-bottle --archive data/bottle.tar.xz
-& $python -m visionline.dataset evaluate data/bottle artifacts/bottle-v1.json artifacts/bottle-v1-report.json --archive data/bottle.tar.xz
-```
-
-Create `data` and place the archive there before extraction. The first command produces `data/bottle/train` and `data/bottle/test`. The freeze step only reads training normals and fingerprints the source archive. Evaluation checks the SHA-256 of the archive, the test groups and counts, and the bytes of the manifest entries against the archive. [Evaluation protocol and results](docs/evaluation.md)
-
-The station accepts a flat directory of local images via `VISIONLINE_REPLAY_DIR` and a frozen artifact via `VISIONLINE_MODEL`. Use a model trained on the same part category under similar capture conditions. [Station and API contracts](ARCHITECTURE.md)
-
-The frozen model scored 0.9444 AUROC on 83 official images. At its calibrated threshold it detected 47 of 63 anomalies and flagged one of 20 normals. The bottle station benchmark reported 18.60 ms inference p95 and 95.72 ms API p95. [Full results and conditions](docs/evaluation.md)
-
-## Three-minute demo
-
-| Time | Action |
-| --- | --- |
-| 0:00–0:45 | Start the synthetic lot. Show the image, score, threshold, PASS/FAIL, and the inspection UUID. |
-| 0:45–1:25 | Stop the replay, choose Disconnected, and start again. Show the pending delivery, switch to Normal ACK within the retry window, and open the inspection detail API to show the same message UUID and attempt events. |
-| 1:25–2:05 | Let a normal replay reach the corrupted fixture. Show ERROR with no score or image and the acknowledgement of that ERROR decision. |
-| 2:05–3:00 | Explain the normal-only training and calibration split, the official confusion matrix, and how held-out false negatives differ from processing errors. |
-
-The detector assumes stable lighting and aligned parts. This CPU baseline reports image-level scores. The UI, foreground clock, PostgreSQL and controller simulator run on one workstation. All controller outputs remain simulated. Simulator timeouts measure application-level delivery behavior.
-
-## Portfolio notes
-
-- Built a local visual inspection station with Django and PostgreSQL, recording source checksums, model versions, decisions and controller events.
-- Implemented a normal-only CPU detector with a frozen threshold and a checksum-verified MVTec AD evaluation pipeline.
-- Verified browser replay and tested fail-closed inference, ACK correlation, bounded retries, deduplication and reconnection.
-
-**Interview prompt (ES).** Explica qué aprende el baseline de las normales, cómo separaste calibración y test, y qué significa un timeout con una decisión ya aplicada.
-
-**Interview prompt (EN).** Explain why the threshold was frozen before testing, how you would investigate missed defects, and how the simulator applies each decision at most once.
+Consulta [CHANGELOG.md](CHANGELOG.md) *(en inglés)* y [SECURITY.md](SECURITY.md) *(en inglés)*. Licencia [MIT](LICENSE).

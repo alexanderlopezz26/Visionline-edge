@@ -55,8 +55,14 @@ jobs:
         run: >-
           python -m pip install --only-binary=:all: -r requirements-dev.txt
 
+      - name: Install CI lint and coverage tools
+        run: python -m pip install ruff pytest-cov
+
       - name: Check dependency consistency
         run: python -m pip check
+
+      - name: Lint Python source with Ruff
+        run: ruff check .
 
       - name: Check Django configuration and migration drift
         run: |
@@ -90,8 +96,8 @@ jobs:
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
 
-      - name: Run complete test suite and browser acceptance
-        run: python -m pytest -q
+      - name: Run complete test suite and browser acceptance with coverage
+        run: python -m pytest -q --cov=visionline --cov-report=term
 
   windows-portable:
     name: Windows Portable ZIP / x64
@@ -147,7 +153,7 @@ jobs:
           }
 
       - name: Upload portable Windows artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@v7
         with:
           name: VisionLine-Portable-Windows-x64
           path: |

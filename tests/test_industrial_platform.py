@@ -2,15 +2,13 @@ import io
 import json
 import os
 import uuid
-from pathlib import Path
 
-import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageEnhance
 
 from visionline import plant_ops
 from visionline.dataset import images, make_demo
-from visionline.models import Inspection, InspectionRecipe, InspectionReview, ModelVersion, PlantProfile
+from visionline.models import Inspection, InspectionRecipe, InspectionReview, ModelVersion
 from visionline.vision import (
     PROTOCOL,
     PROTOCOL_V2,
@@ -159,7 +157,7 @@ def test_training_validation_gate_deploy_inference_and_rollback(client, settings
     plant, recipe = plant_ops.ensure_default_plant_and_recipe()
 
     # 1. Impossible validation gate must reject model and BLOCK deployment
-    rejected = plant_ops.train_and_validate_model(
+    plant_ops.train_and_validate_model(
         recipe,
         tmp_path,
         protocol=PROTOCOL_V2,

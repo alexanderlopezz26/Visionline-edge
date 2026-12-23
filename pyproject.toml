@@ -2,3 +2,18 @@
 testpaths = ["tests"]
 pythonpath = ["."]
 DJANGO_SETTINGS_MODULE = "visionline.settings"
+
+[tool.ruff]
+exclude = [
+    ".git",
+    ".venv",
+    ".pgdata",
+    ".scratch",
+    "artifacts",
+    "dist",
+    "staticfiles",
+    "__pycache__",
+]
+
+[tool.ruff.lint]
+select = ["E9", "F"]
