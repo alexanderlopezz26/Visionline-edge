@@ -35,4 +35,4 @@ La variante queda como experimento. Las tres mutaciones de cada captura están c
 .\.venv\Scripts\python.exe -m visionline.contrast_study artifacts/contrast-final.json --split final
 ```
 
-Se aprobaron 12 pruebas focalizadas. Usa rutas de salida nuevas y reserva el test final para reproducir el protocolo congelado. DevelopAnything efectivo: 1.0.0-rc.10, SHA-256 `ec6c96b9cc635e648826710fcb2d991da6cc712d880e2fa1ed8be4f78bff4d16`. Las huellas previas al test están en el [checkpoint](../CONTINUE_NEXT_SESSION.md).
+Se aprobaron 12 pruebas focalizadas. Usa rutas de salida nuevas y reserva el test final para reproducir el protocolo congelado.
