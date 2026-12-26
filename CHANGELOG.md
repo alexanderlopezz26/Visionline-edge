@@ -10,7 +10,7 @@ All notable changes to **VisionLine Edge QA** are documented in this file. Prebu
 - Blocked `NaN` / out-of-range `[0.0, 1.0]` validation-gate overrides (`min_f1`, `min_recall`, `max_fpr`) in `/api/v1/plant/recipes/{key}/train/`.
 - Hardened `remote_auth`: trust `CF-Connecting-IP` only when remote tunnel mode is active, enforce bounded memory pruning on rate-limit buckets, and require HTTPS on redirects when serving HTTPS.
 - Hardened `Dockerfile` (non-root `appuser`, Waitress WSGI server, `.dockerignore`, dynamic `${PORT:-8000}`, `VISIONLINE_DEPLOYMENT_MODE=web`) and removed default weak passwords from `docker-compose.yml`.
-- Standardized `VISIONLINE_HTTPS_ONLY=1` (`SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `CSRF_COOKIE_HTTPONLY`, HSTS preload, `Permissions-Policy`, `Cross-Origin-Opener-Policy`), added `VISIONLINE_DEPLOYMENT_MODE=web`, `VISIONLINE_ALLOWED_HOSTS` / `RENDER_EXTERNAL_HOSTNAME`, PostgreSQL `DATABASE_URL` parsing, `/readyz/`, and WhiteNoise `CompressedStaticFilesStorage`.
+- Standardized `VISIONLINE_HTTPS_ONLY=1` (`SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS preload, `Permissions-Policy`, `Cross-Origin-Opener-Policy`), added `VISIONLINE_DEPLOYMENT_MODE=web`, `VISIONLINE_ALLOWED_HOSTS` / `RENDER_EXTERNAL_HOSTNAME`, PostgreSQL `DATABASE_URL` parsing, `/readyz/`, and WhiteNoise `CompressedStaticFilesStorage`.
 
 ## v0.8.0 — 2026-12-26
 

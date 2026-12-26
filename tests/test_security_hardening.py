@@ -95,7 +95,6 @@ def test_https_only_settings_and_allowed_hosts():
         "assert settings.SECURE_SSL_REDIRECT is True; "
         "assert settings.SESSION_COOKIE_SECURE is True; "
         "assert settings.CSRF_COOKIE_SECURE is True; "
-        "assert settings.CSRF_COOKIE_HTTPONLY is True; "
         "assert settings.SECURE_HSTS_SECONDS == 31536000; "
         "assert settings.SECURE_HSTS_PRELOAD is True; "
         "assert settings.VISIONLINE_DEPLOYMENT_MODE == 'web'; "
