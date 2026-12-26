@@ -1,8 +1,11 @@
 import csv
 import io
 import json
+import threading
+import time
 import uuid
 
+from django.conf import settings
 from django.db.models import Count, Sum
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -11,8 +14,46 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from . import plant_ops, station
-from .middleware import loopback_only  # noqa: F401
+from .middleware import is_remote_request, loopback_only  # noqa: F401
 from .models import Delivery, Inspection, Station
+
+_UPLOAD_WINDOW_SECONDS = 300.0
+_UPLOAD_MAX_ATTEMPTS = 20
+_UPLOAD_MAX_TRACKED_KEYS = 1024
+_upload_lock = threading.Lock()
+_upload_attempts: dict[str, list[float]] = {}
+
+
+def _upload_client_key(request) -> str:
+    if is_remote_request(request):
+        cf_ip = (request.META.get("HTTP_CF_CONNECTING_IP") or "").strip()
+        if cf_ip:
+            return cf_ip[:64]
+    if getattr(settings, "VISIONLINE_DEPLOYMENT_MODE", "local") == "web":
+        xff = (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
+        if xff:
+            return xff[:64]
+    return (request.META.get("REMOTE_ADDR") or "local").strip()[:64] or "local"
+
+
+def _allow_upload_request(request) -> bool:
+    key = _upload_client_key(request)
+    now_ts = time.monotonic()
+    cutoff = now_ts - _UPLOAD_WINDOW_SECONDS
+    with _upload_lock:
+        if len(_upload_attempts) >= _UPLOAD_MAX_TRACKED_KEYS and key not in _upload_attempts:
+            stale = [k for k, ts_list in _upload_attempts.items() if not ts_list or ts_list[-1] <= cutoff]
+            for k in stale:
+                _upload_attempts.pop(k, None)
+            if len(_upload_attempts) >= _UPLOAD_MAX_TRACKED_KEYS:
+                _upload_attempts.pop(next(iter(_upload_attempts)), None)
+        recent = [ts for ts in _upload_attempts.get(key, []) if ts > cutoff]
+        if len(recent) >= _UPLOAD_MAX_ATTEMPTS:
+            _upload_attempts[key] = recent
+            return False
+        recent.append(now_ts)
+        _upload_attempts[key] = recent
+        return True
 
 
 def body(request):
@@ -178,9 +219,10 @@ def inspections(request):
 @require_POST
 def upload_inspection(request):
     """Inspect a user-uploaded PNG/JPEG image directly (strips EXIF via RGB decode)."""
-    import time
-
     from .vision import MAX_BYTES, InvalidImage, decision as score_decision, decode, digest
+
+    if not _allow_upload_request(request):
+        return JsonResponse({"error": "Too many upload requests. Please wait a few minutes."}, status=429)
 
     uploaded = request.FILES.get("image")
     if uploaded is None:
