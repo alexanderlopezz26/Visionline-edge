@@ -14,12 +14,17 @@ let heatmapOpacity = 0.55;
 
 const number = (value, digits = 3) => value == null ? "—" : value.toFixed(digits);
 
-async function request(path, payload) {
+async function request(path, payload, extraHeaders = {}) {
+  const headers = {...extraHeaders};
+  if (payload) {
+    headers["Content-Type"] = "application/json";
+    headers["X-CSRFToken"] = csrf;
+  }
   const options = payload ? {
     method: "POST",
-    headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+    headers,
     body: JSON.stringify(payload),
-  } : {};
+  } : (Object.keys(headers).length ? {headers} : {});
   const response = await fetch(api + path, options);
   let result;
   try {
@@ -189,9 +194,10 @@ function render(state, items) {
 
 async function refresh(action, mode) {
   try {
+    const includeHeader = {"X-VisionLine-Include": "inspections"};
     const payload = action
-      ? await request("station/commands/?include=inspections", {action, mode})
-      : await request("station/status/?include=inspections");
+      ? await request("station/commands/", {action, mode}, includeHeader)
+      : await request("station/status/", null, includeHeader);
     const items = Array.isArray(payload.items) ? payload.items : (await request("inspections/")).items;
     render(payload, items);
     node("notice").hidden = true;

@@ -110,10 +110,18 @@ def _recent_inspections_payload(limit=30):
     return [serialize(row, include_telemetry=(idx == 0)) for idx, row in enumerate(rows)]
 
 
+def _wants_inspections(request, payload=None):
+    return (
+        request.GET.get("include") == "inspections"
+        or request.headers.get("X-VisionLine-Include") == "inspections"
+        or (isinstance(payload, dict) and payload.get("include") == "inspections")
+    )
+
+
 @require_GET
 def status(request):
     payload = state(Station.objects.filter(pk=1).first() or Station())
-    if request.GET.get("include") == "inspections":
+    if _wants_inspections(request):
         payload["items"] = _recent_inspections_payload(30)
     return JsonResponse(payload)
 
@@ -126,7 +134,7 @@ def commands(request):
         if not isinstance(action, str) or (mode is not None and not isinstance(mode, str)):
             raise ValueError("Invalid command")
         result = state(station.command(action, mode))
-        if request.GET.get("include") == "inspections":
+        if _wants_inspections(request, payload):
             result["items"] = _recent_inspections_payload(30)
         return JsonResponse(result)
     except (ValueError, UnicodeError) as exc:
