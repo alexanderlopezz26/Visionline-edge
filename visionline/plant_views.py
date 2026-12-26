@@ -283,6 +283,9 @@ def recipe_train(request, key):
         min_f1 = float(data.get("min_f1", 0.60))
         min_recall = float(data.get("min_recall", 0.50))
         max_fpr = float(data.get("max_fpr", 0.15))
+        for field_name, val in (("min_f1", min_f1), ("min_recall", min_recall), ("max_fpr", max_fpr)):
+            if not math.isfinite(val) or not 0.0 <= val <= 1.0:
+                raise ValueError(f"{field_name} must be a finite number between 0.0 and 1.0")
         mv = plant_ops.train_and_validate_model(
             recipe,
             dataset_dir,

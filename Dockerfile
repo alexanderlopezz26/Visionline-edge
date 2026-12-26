@@ -7,13 +7,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN groupadd --system appuser && useradd --system --gid appuser --create-home appuser
+
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt waitress
 
 COPY . .
 
-RUN mkdir -p /data && python manage.py collectstatic --noinput
+RUN mkdir -p /data && python manage.py collectstatic --noinput && chown -R appuser:appuser /app /data
+
+USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000 --noreload"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && waitress-serve --host=0.0.0.0 --port=8000 visionline.wsgi:application"]

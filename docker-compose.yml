@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: visionline
       POSTGRES_USER: visionline
-      POSTGRES_PASSWORD: ${VISIONLINE_DB_PASSWORD:-visionline-dev}
+      POSTGRES_PASSWORD: ${VISIONLINE_DB_PASSWORD:?Set VISIONLINE_DB_PASSWORD in environment}
     volumes:
       - visionline_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,13 +19,13 @@ services:
       db:
         condition: service_healthy
     environment:
-      VISIONLINE_SECRET: ${VISIONLINE_SECRET:-change-me-local-secret-key-32chars}
+      VISIONLINE_SECRET: ${VISIONLINE_SECRET:?Set VISIONLINE_SECRET (50+ random chars)}
       VISIONLINE_DB_ENGINE: postgresql
       VISIONLINE_DB_HOST: db
       VISIONLINE_DB_PORT: "5432"
       VISIONLINE_DB_NAME: visionline
       VISIONLINE_DB_USER: visionline
-      VISIONLINE_DB_PASSWORD: ${VISIONLINE_DB_PASSWORD:-visionline-dev}
+      VISIONLINE_DB_PASSWORD: ${VISIONLINE_DB_PASSWORD:?Set VISIONLINE_DB_PASSWORD in environment}
       VISIONLINE_DB_CONN_MAX_AGE: "60"
     ports:
       - "127.0.0.1:8000:8000"
@@ -38,13 +38,13 @@ services:
       web:
         condition: service_started
     environment:
-      VISIONLINE_SECRET: ${VISIONLINE_SECRET:-change-me-local-secret-key-32chars}
+      VISIONLINE_SECRET: ${VISIONLINE_SECRET:?Set VISIONLINE_SECRET (50+ random chars)}
       VISIONLINE_DB_ENGINE: postgresql
       VISIONLINE_DB_HOST: db
       VISIONLINE_DB_PORT: "5432"
       VISIONLINE_DB_NAME: visionline
       VISIONLINE_DB_USER: visionline
-      VISIONLINE_DB_PASSWORD: ${VISIONLINE_DB_PASSWORD:-visionline-dev}
+      VISIONLINE_DB_PASSWORD: ${VISIONLINE_DB_PASSWORD:?Set VISIONLINE_DB_PASSWORD in environment}
     command: ["python", "manage.py", "runstation"]
 
 volumes:

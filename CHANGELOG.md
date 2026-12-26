@@ -2,6 +2,15 @@
 
 All notable changes to **VisionLine Edge QA** are documented in this file. Prebuilt Windows x64 portable archives are published under [GitHub Releases](https://github.com/alexanderlopezz26/Visionline-edge/releases).
 
+## v0.8.1 — 2026-12-26
+
+### Security
+- Changed inspection preview `Cache-Control` from `public` to `private, max-age=31536000, immutable` with `Vary: Cookie` to prevent cross-user CDN/proxy cache leaks over Cloudflare Tunnel.
+- Neutralized CSV formula injection (`=`, `+`, `-`, `@`, tab/CR/full-width prefixes) in `/api/v1/inspections/export/` and added strict integer validation for `?limit=`.
+- Blocked `NaN` / out-of-range `[0.0, 1.0]` validation-gate overrides (`min_f1`, `min_recall`, `max_fpr`) in `/api/v1/plant/recipes/{key}/train/`.
+- Hardened `remote_auth`: trust `CF-Connecting-IP` only when remote tunnel mode is active, enforce bounded memory pruning on rate-limit buckets, and require HTTPS on redirects when serving HTTPS.
+- Hardened `Dockerfile` (non-root `appuser`, Waitress WSGI server, `.dockerignore`) and removed default weak passwords from `docker-compose.yml`.
+
 ## v0.8.0 — 2026-12-26
 
 ### Added
