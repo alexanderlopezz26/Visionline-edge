@@ -122,6 +122,16 @@
     "Upload label (optional)": "Etiqueta de carga (opcional)",
     "e.g. WEB-001": "ej. WEB-001",
     "Inspect uploaded file": "Inspeccionar archivo subido",
+    "Quick start guide (3 steps)": "Guía rápida de uso (3 pasos)",
+    "Public demo sandbox — avoid uploading confidential production images.":
+      "Sandbox público de demostración: evita subir imágenes confidenciales de producción.",
+    "Show guide": "Ver guía",
+    "Click Start replay to run a live lot of synthetic industrial captures with real-time PASS/FAIL scoring.":
+      "Haz clic en Iniciar reproducción para ejecutar un lote de capturas industriales sintéticas con evaluación CONFORME/FALLA en tiempo real.",
+    "Open Inspect one image to test a catalog capture or upload your own PNG/JPEG file (EXIF metadata is stripped).":
+      "Abre Inspeccionar una imagen para probar una captura del catálogo o subir tu propio archivo PNG/JPEG (se eliminan metadatos EXIF).",
+    "Click any row in Recent inspections to inspect the anomaly heatmap overlay, photometric telemetry, and CSV/JSONL export.":
+      "Haz clic en cualquier fila de Inspecciones recientes para revisar el mapa de calor de anomalías, telemetría fotométrica y exportación CSV/JSONL.",
     "Station state": "Estado de la estación",
     "Process clock": "Reloj de proceso",
     "Browser clock": "Reloj del navegador",

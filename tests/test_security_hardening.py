@@ -147,3 +147,27 @@ def test_upload_inspection_accepts_png_and_rejects_corrupt_bytes(client, demo_en
     filtered = client.get("/api/v1/inspections/?q=WEB-PNG-01&limit=5")
     assert filtered.status_code == 200
     assert any(item["part_id"] == "WEB-PNG-01" for item in filtered.json()["items"])
+
+
+def test_upload_inspection_enforces_rate_limit(client, demo_env, monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from visionline import views as vl_views
+
+    vl_views._upload_attempts.clear()
+    monkeypatch.setattr(vl_views, "_UPLOAD_MAX_ATTEMPTS", 2)
+    sample_png = (demo_env[0] / "000.png").read_bytes()
+
+    for idx in range(2):
+        resp = client.post(
+            "/api/v1/inspections/upload/",
+            {"part_id": f"RL-{idx}", "image": SimpleUploadedFile("p.png", sample_png, content_type="image/png")},
+        )
+        assert resp.status_code == 201
+
+    limited = client.post(
+        "/api/v1/inspections/upload/",
+        {"part_id": "RL-OVER", "image": SimpleUploadedFile("p.png", sample_png, content_type="image/png")},
+    )
+    assert limited.status_code == 429
+    vl_views._upload_attempts.clear()
