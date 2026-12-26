@@ -123,3 +123,27 @@ def test_database_url_parses_postgresql_with_tls():
     assert cfg["HOST"] == "db.neon.tech"
     assert cfg["NAME"] == "visionline"
     assert cfg["OPTIONS"]["sslmode"] == "require"
+
+
+def test_upload_inspection_accepts_png_and_rejects_corrupt_bytes(client, demo_env):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    sample_png = (demo_env[0] / "000.png").read_bytes()
+    ok = client.post(
+        "/api/v1/inspections/upload/",
+        {"part_id": "WEB-PNG-01", "image": SimpleUploadedFile("part.png", sample_png, content_type="image/png")},
+    )
+    assert ok.status_code == 201
+    data = ok.json()
+    assert data["part_id"] == "WEB-PNG-01"
+    assert data["decision"] in {"PASS", "FAIL"}
+
+    bad = client.post(
+        "/api/v1/inspections/upload/",
+        {"part_id": "BAD-01", "image": SimpleUploadedFile("fake.png", b"not-a-real-png", content_type="image/png")},
+    )
+    assert bad.status_code == 400
+
+    filtered = client.get("/api/v1/inspections/?q=WEB-PNG-01&limit=5")
+    assert filtered.status_code == 200
+    assert any(item["part_id"] == "WEB-PNG-01" for item in filtered.json()["items"])

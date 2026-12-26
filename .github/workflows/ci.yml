@@ -56,13 +56,16 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements-dev.txt
 
       - name: Install CI lint and coverage tools
-        run: python -m pip install ruff pytest-cov
+        run: python -m pip install ruff pytest-cov bandit
 
       - name: Check dependency consistency
         run: python -m pip check
 
       - name: Lint Python source with Ruff
         run: ruff check .
+
+      - name: Run Bandit SAST security scan
+        run: bandit -r visionline visionline_server.py -lll -q
 
       - name: Check Django configuration and migration drift
         run: |
