@@ -168,6 +168,19 @@ def detail(request, key):
     return JsonResponse(serialize(record, events=True))
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+
+
+def _csv_safe(value):
+    if value is None:
+        return ""
+    text = str(value)
+    stripped = text.lstrip("\ufeff \t")
+    if stripped.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + text
+    return text
+
+
 @require_GET
 def preview(request, key):
     record = get_object_or_404(Inspection.objects.only("preview"), pk=key, preview__isnull=False)
@@ -176,12 +189,14 @@ def preview(request, key):
     if request.headers.get("If-None-Match") == etag:
         resp = HttpResponse(status=304)
         resp["ETag"] = etag
-        resp["Cache-Control"] = "public, max-age=31536000, immutable"
+        resp["Cache-Control"] = "private, max-age=31536000, immutable"
+        resp["Vary"] = "Cookie"
         return resp
     content_type = "image/webp" if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP" else "image/png"
     resp = HttpResponse(raw, content_type=content_type)
     resp["ETag"] = etag
-    resp["Cache-Control"] = "public, max-age=31536000, immutable"
+    resp["Cache-Control"] = "private, max-age=31536000, immutable"
+    resp["Vary"] = "Cookie"
     return resp
 
 
@@ -190,7 +205,11 @@ def export_inspections(request):
     fmt = request.GET.get("format", "csv").strip().lower()
     if fmt not in {"csv", "jsonl"}:
         return JsonResponse({"error": "Supported export formats are csv and jsonl"}, status=400)
-    limit = min(max(int(request.GET.get("limit", "500") or 500), 1), 2000)
+    raw_limit = request.GET.get("limit", "500") or "500"
+    try:
+        limit = min(max(int(raw_limit), 1), 2000)
+    except ValueError:
+        return JsonResponse({"error": "Invalid limit parameter"}, status=400)
     rows = list(Inspection.objects.select_related("delivery").defer("preview")[:limit])
     if fmt == "jsonl":
         lines = []
@@ -216,9 +235,10 @@ def export_inspections(request):
     ])
     for row in rows:
         writer.writerow([
-            str(row.id), row.created_at.isoformat(), row.part_id, row.image_reference, row.decision,
-            row.score, row.threshold, row.inference_ms, row.latency_ms, row.model_version,
-            row.delivery.status, row.delivery.attempts, row.error,
+            str(row.id), row.created_at.isoformat(), _csv_safe(row.part_id), _csv_safe(row.image_reference),
+            _csv_safe(row.decision), row.score, row.threshold, row.inference_ms, row.latency_ms,
+            _csv_safe(row.model_version), _csv_safe(row.delivery.status), row.delivery.attempts,
+            _csv_safe(row.error),
         ])
     resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
     resp["Content-Disposition"] = 'attachment; filename="visionline-inspections.csv"'

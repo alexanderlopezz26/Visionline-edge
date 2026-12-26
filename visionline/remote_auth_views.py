@@ -25,24 +25,40 @@ _rate_lock = threading.Lock()
 _failed_attempts: dict[str, list[float]] = {}
 _MAX_ATTEMPTS = 8
 _WINDOW_SECONDS = 300.0
+_MAX_TRACKED_KEYS = 1024
 
 
 def _client_key(request) -> str:
-    forwarded = (request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("REMOTE_ADDR") or "unknown").strip()
+    if is_remote_request(request):
+        forwarded = (request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("REMOTE_ADDR") or "unknown").strip()
+    else:
+        forwarded = (request.META.get("REMOTE_ADDR") or "unknown").strip()
     return forwarded[:64]
+
+
+def _prune_attempts(now: float) -> None:
+    expired = [k for k, v in _failed_attempts.items() if not v or now - v[-1] >= _WINDOW_SECONDS]
+    for k in expired:
+        _failed_attempts.pop(k, None)
+    while len(_failed_attempts) >= _MAX_TRACKED_KEYS:
+        _failed_attempts.pop(next(iter(_failed_attempts)))
 
 
 def _is_rate_limited(key: str) -> bool:
     now = time.monotonic()
     with _rate_lock:
         recent = [ts for ts in _failed_attempts.get(key, []) if now - ts < _WINDOW_SECONDS]
-        _failed_attempts[key] = recent
+        if recent:
+            _failed_attempts[key] = recent
+        else:
+            _failed_attempts.pop(key, None)
         return len(recent) >= _MAX_ATTEMPTS
 
 
 def _record_failure(key: str) -> None:
     now = time.monotonic()
     with _rate_lock:
+        _prune_attempts(now)
         recent = [ts for ts in _failed_attempts.get(key, []) if now - ts < _WINDOW_SECONDS]
         recent.append(now)
         _failed_attempts[key] = recent
@@ -74,8 +90,12 @@ def healthz(request):
 @require_http_methods(["GET", "POST"])
 def remote_auth(request):
     """Authenticate an external browser session using VisionLine's 256-bit remote credential."""
+    is_https = (
+        request.is_secure()
+        or (is_remote_request(request) and (request.META.get("HTTP_X_FORWARDED_PROTO") or "").strip().lower() == "https")
+    )
     next_url = (request.POST.get("next") or request.GET.get("next") or "/").strip()
-    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=is_https):
         next_url = "/"
 
     if is_valid_remote_session(request):
