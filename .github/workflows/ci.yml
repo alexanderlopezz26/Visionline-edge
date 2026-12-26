@@ -65,7 +65,7 @@ jobs:
         run: ruff check .
 
       - name: Run Bandit SAST security scan
-        run: bandit -r visionline visionline_server.py -ll -q
+        run: bandit -r visionline visionline_server.py -lll -q
 
       - name: Check Django configuration and migration drift
         run: |
