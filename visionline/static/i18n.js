@@ -119,7 +119,7 @@
     "Replay progress": "Progreso de reproducción",
     "Station clock": "Reloj de la estación",
     "Or upload your own PNG / JPEG image (EXIF stripped)": "O sube tu propia imagen PNG / JPEG (sin metadatos EXIF)",
-    "Custom Part ID (optional)": "ID de pieza personalizado (opcional)",
+    "Upload label (optional)": "Etiqueta de carga (opcional)",
     "e.g. WEB-001": "ej. WEB-001",
     "Inspect uploaded file": "Inspeccionar archivo subido",
     "Station state": "Estado de la estación",
