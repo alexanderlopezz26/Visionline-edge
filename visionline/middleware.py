@@ -105,7 +105,7 @@ def is_remote_request(request) -> bool:
 
 
 def _apply_security_headers(response):
-    response["Cache-Control"] = "no-store"
+    response.setdefault("Cache-Control", "no-store")
     response["Content-Security-Policy"] = (
         "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     )

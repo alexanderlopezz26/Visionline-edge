@@ -16,9 +16,9 @@
 
 | Module | Description |
 | --- | --- |
-| **CPU Anomaly Detection (`v1` / `v2`)** | Normal-only calibration with frozen thresholds, photometric multiscale gradient detector (`v2`), and fail-closed `ERROR` handling on corrupted inputs. |
-| **Plant & Recipe Studio (`/plant/`)** | Plant/line/station/recipe hierarchy, normalized `[0..1]` visual ROI and exclusion masks, validation-gated training (`F1`/`FPR`), versioned deployment, 1-click rollback, and drift monitoring. |
-| **Station HMI & Decoupled Clock** | Single-image inspection and lot replay, run history (`/replays/`), browser clock or background process clock (`manage.py runstation`). |
+| **CPU Anomaly Detection (`v1` / `v2`)** | Normal-only calibration with frozen thresholds, single-decode `float32` photometric multiscale gradient detector (`v2`) with cached ROI masks, WebP previews (`ETag` + `immutable`), and fail-closed `ERROR` handling. |
+| **Plant & Recipe Studio (`/plant/`)** | Plant/line/station/recipe hierarchy, normalized `[0..1]` visual ROI and exclusion masks, validation-gated training (`F1`/`FPR`), versioned deployment, 1-click rollback, and cached drift telemetry with SPC series. |
+| **Station HMI & Live Anomaly Heatmap** | Interactive 16×16 `<canvas>` anomaly heatmap overlay with opacity slider, native `<dialog>` inspection detail drawer, CSV/JSONL audit export, operator shortcuts (`Space`, `H`, `1`–`4`), and View Transitions. |
 | **IT/OT Controller Boundary** | Local controller simulator (`Normal ACK`, `Disconnected`, timeouts) with UUID deduplication, bounded retries, and transactional PostgreSQL 18 audit logs. |
 | **Exception Review Queue (`/review/`)** | Human disposition of `FAIL` and `ERROR` inspections preserving original machine decisions, previews, scores, and audit trail. |
 | **Windows x64 Portable Build (ES / EN)** | Self-contained `VisionLine-Portable-Windows-x64.zip` bundling embedded CPython 3.14.11 and a native WebView2 system-tray launcher (`VisionLine.exe`). |
@@ -74,6 +74,16 @@ py -3.15 -m venv .venv
 .\ABRIR-VISIONLINE.cmd
 ```
 
+Run with **Docker Compose** (PostgreSQL 18 + web + worker) or zero-config **SQLite**:
+
+```powershell
+docker compose up --build
+# Or locally with SQLite:
+$env:VISIONLINE_DB_ENGINE = "sqlite"
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
 Run the decoupled station clock, test suite, or latency benchmark:
 
 ```powershell
@@ -88,8 +98,8 @@ Run the decoupled station clock, test suite, or latency benchmark:
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| `GET`, `POST` | `/api/v1/inspections/` and `/api/v1/inspections/{key}/` | Submit idempotent inspection and read decision/delivery events |
-| `GET` | `/api/v1/station/status/`, `/inputs/`, `/metrics/` | Station state, input image listing, and aggregate metrics |
+| `GET`, `POST` | `/api/v1/inspections/`, `/export/?format=csv\|jsonl`, and `/inspections/{key}/` | Submit idempotent inspection, export CSV/JSONL audit logs, and read detail |
+| `GET` | `/api/v1/station/status/?include=inspections`, `/inputs/`, `/metrics/` | Combined station state + recent inspections, input listing, and aggregate metrics |
 | `POST` | `/api/v1/station/commands/` | Start/stop replay or change simulated controller scenario |
 | `GET`, `POST` | `/api/v1/plant/profiles/`, `/recipes/`, `/overview/` | Manage plants, stations, and recipes |
 | `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configure ROIs, run gated training, deploy, and rollback |

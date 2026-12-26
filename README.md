@@ -16,9 +16,9 @@
 
 | Módulo | Descripción |
 | --- | --- |
-| **Detección de anomalías en CPU (`v1` / `v2`)** | Calibración solo con piezas normales, umbral congelado, detector fotométrico multiescala + gradiente (`v2`) y ejecución *fail-closed* ante imágenes corruptas (`ERROR` sin puntaje). |
-| **Estudio de planta y recetas (`/plant/`)** | Jerarquía planta/línea/estación/receta, zonas visuales ROI y exclusión normalizadas `[0..1]`, entrenamiento con puerta de validación (`F1`/`FPR`), despliegue versionado, rollback y monitoreo de *drift*. |
-| **Estación HMI y reloj desacoplado** | Inspección individual o por lotes (`replay`), historial de corridas (`/replays/`), reloj en navegador o proceso en segundo plano (`manage.py runstation`). |
+| **Detección de anomalías en CPU (`v1` / `v2`)** | Calibración solo con piezas normales, umbral congelado, detector fotométrico multiescala + gradiente (`v2`) en `float32` con decodificación única, caché de máscaras ROI y ejecución *fail-closed* ante imágenes corruptas (`ERROR`). |
+| **Estudio de planta y recetas (`/plant/`)** | Jerarquía planta/línea/estación/receta, zonas visuales ROI y exclusión normalizadas `[0..1]`, entrenamiento con puerta de validación (`F1`/`FPR`), despliegue versionado, rollback y monitoreo de *drift* cacheado con serie SPC. |
+| **Estación HMI y mapa de calor en vivo** | Overlay `<canvas>` de mapa de calor 16×16 con opacidad regulable, drawer lateral nativo (`<dialog>`) de detalle de inspección, exportación CSV/JSONL, atajos de operador (`Space`, `H`, `1`–`4`) y *View Transitions*. |
 | **Frontera IT/OT y trazabilidad** | Simulador de controlador con escenarios `Normal ACK`, `Disconnected` y timeouts; deduplicación por UUID, reintentos acotados y auditoría transaccional en PostgreSQL 18. |
 | **Cola de excepciones (`/review/`)** | Revisión humana de `FAIL` y `ERROR` conservando el resultado original de máquina, evidencia visual, puntaje y disposición auditada. |
 | **Portable Windows x64 (ES / EN)** | Paquete `VisionLine-Portable-Windows-x64.zip` con CPython 3.14.11 embebido y lanzador nativo de bandeja (`VisionLine.exe` + WebView2). |
@@ -74,6 +74,16 @@ py -3.15 -m venv .venv
 .\ABRIR-VISIONLINE.cmd
 ```
 
+Para ejecutar con **Docker Compose** (PostgreSQL 18 + web + worker) o en modo **SQLite zero-config** sin PostgreSQL:
+
+```powershell
+docker compose up --build
+# O localmente con SQLite:
+$env:VISIONLINE_DB_ENGINE = "sqlite"
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
 Para ejecutar el reloj de estación desacoplado del navegador o correr pruebas y benchmark:
 
 ```powershell
@@ -88,8 +98,8 @@ Para ejecutar el reloj de estación desacoplado del navegador o correr pruebas y
 
 | Método | Ruta | Propósito |
 | --- | --- | --- |
-| `GET`, `POST` | `/api/v1/inspections/` y `/api/v1/inspections/{key}/` | Enviar inspección idempotente y consultar resultado/entregas |
-| `GET` | `/api/v1/station/status/`, `/inputs/`, `/metrics/` | Estado de estación, imágenes disponibles y métricas |
+| `GET`, `POST` | `/api/v1/inspections/`, `/export/?format=csv\|jsonl` y `/inspections/{key}/` | Enviar inspección idempotente, exportar auditoría CSV/JSONL y consultar detalle |
+| `GET` | `/api/v1/station/status/?include=inspections`, `/inputs/`, `/metrics/` | Estado combinado de estación + inspecciones, imágenes disponibles y métricas |
 | `POST` | `/api/v1/station/commands/` | Iniciar/detener replay o cambiar escenario del controlador |
 | `GET`, `POST` | `/api/v1/plant/profiles/`, `/recipes/`, `/overview/` | Gestión de plantas, estaciones y recetas |
 | `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configurar ROIs, entrenar con puerta de validación, activar y revertir |

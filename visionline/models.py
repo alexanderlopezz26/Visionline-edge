@@ -162,6 +162,8 @@ class Inspection(models.Model):
         indexes = [
             models.Index(fields=["-created_at", "-id"], condition=Q(decision__in=REVIEWABLE_DECISIONS),
                          name="inspection_review_queue_idx"),
+            models.Index(fields=["decision"], name="inspection_decision_idx"),
+            models.Index(fields=["recipe", "-created_at", "-id"], name="inspection_recipe_recent_idx"),
         ]
         constraints = [
             models.CheckConstraint(

@@ -83,9 +83,17 @@
       <section class="panel evidence-panel" aria-labelledby="evidence-title">
         <div class="section-heading">
           <div><p class="section-kicker">02 Latest result</p><h2 id="evidence-title">Inspection evidence</h2></div>
+          <div class="heatmap-controls" aria-label="Anomaly heatmap overlay controls">
+            <button id="heatmap-toggle" class="button button-secondary button-small" type="button" aria-pressed="true" title="Toggle anomaly heatmap (H)">Heatmap</button>
+            <label class="heatmap-opacity-control" for="heatmap-opacity">
+              <span class="visually-hidden">Heatmap opacity</span>
+              <input id="heatmap-opacity" type="range" min="15" max="90" value="55" step="5" aria-label="Heatmap opacity">
+            </label>
+          </div>
         </div>
         <div class="image-frame">
           <img id="preview" alt="Preview of inspected part" hidden>
+          <canvas id="heatmap-overlay" class="heatmap-canvas" aria-hidden="true" hidden></canvas>
           <div id="preview-empty" class="empty-preview">
             <span class="empty-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -122,10 +130,16 @@
     <section class="panel history-panel" aria-labelledby="history-title">
       <div class="section-heading history-heading">
         <div><p class="section-kicker">04 Traceability</p><h2 id="history-title">Recent inspections</h2></div>
-        <div id="counts" class="count-summary" role="group" aria-label="Inspection totals">
-          <span class="count-item"><strong id="count-pass">0</strong><span>PASS</span></span>
-          <span class="count-item"><strong id="count-fail">0</strong><span>FAIL</span></span>
-          <span class="count-item"><strong id="count-error">0</strong><span>ERROR</span></span>
+        <div class="history-tools">
+          <div class="export-actions" aria-label="Export inspection audit">
+            <a class="button button-secondary button-small" href="{% url 'api-inspections-export' %}?format=csv" download>Export CSV</a>
+            <a class="button button-secondary button-small" href="{% url 'api-inspections-export' %}?format=jsonl" download>Export JSONL</a>
+          </div>
+          <div id="counts" class="count-summary" role="group" aria-label="Inspection totals">
+            <span class="count-item"><strong id="count-pass">0</strong><span>PASS</span></span>
+            <span class="count-item"><strong id="count-fail">0</strong><span>FAIL</span></span>
+            <span class="count-item"><strong id="count-error">0</strong><span>ERROR</span></span>
+          </div>
         </div>
       </div>
       <div class="scroll" role="region" aria-label="Recent inspections table" tabindex="0">
@@ -135,5 +149,44 @@
           <tbody id="history"><tr><td colspan="5" class="empty-cell">No inspections yet</td></tr></tbody>
         </table>
       </div>
+      <p class="shortcut-bar" aria-label="Keyboard shortcuts">
+        <span><kbd>Space</kbd> Start / stop replay</span>
+        <span><kbd>H</kbd> Toggle heatmap</span>
+        <span><kbd>1</kbd>–<kbd>4</kbd> Switch views</span>
+        <span>Click any row to inspect details</span>
+      </p>
     </section>
+
+    <dialog id="inspection-drawer" class="inspection-drawer" closedby="any" aria-labelledby="drawer-title">
+      <div class="drawer-header">
+        <div>
+          <p class="section-kicker">Inspection detail</p>
+          <h1 id="drawer-title" class="drawer-heading">—</h1>
+        </div>
+        <button id="drawer-close" class="button button-secondary button-small" type="button" aria-label="Close inspection detail" autofocus>Close</button>
+      </div>
+      <div class="drawer-body">
+        <div class="image-frame drawer-image-frame">
+          <img id="drawer-preview" alt="Selected inspection preview" hidden>
+          <canvas id="drawer-heatmap" class="heatmap-canvas" aria-hidden="true" hidden></canvas>
+          <div id="drawer-preview-empty" class="empty-preview"><strong>No preview stored</strong></div>
+        </div>
+        <div class="decision-summary">
+          <span class="decision-label">Machine decision</span>
+          <strong id="drawer-decision" class="decision" data-result="NONE">—</strong>
+        </div>
+        <dl class="detail-list">
+          <div><dt>Inspection ID</dt><dd id="drawer-id">—</dd></div>
+          <div><dt>Score / threshold</dt><dd id="drawer-score">—</dd></div>
+          <div><dt>Inference / total</dt><dd id="drawer-latency">—</dd></div>
+          <div><dt>Photometric (luma / std)</dt><dd id="drawer-luma">—</dd></div>
+          <div><dt>Controller delivery</dt><dd id="drawer-delivery">—</dd></div>
+          <div><dt>Model / protocol</dt><dd id="drawer-model">—</dd></div>
+        </dl>
+        <div class="drawer-actions">
+          <a id="drawer-json-link" class="button button-secondary button-small" href="#" target="_blank" rel="noopener">Raw JSON</a>
+          <a id="drawer-review-link" class="button button-primary button-small" href="#" hidden>Review exception</a>
+        </div>
+      </div>
+    </dialog>
 {% endblock %}

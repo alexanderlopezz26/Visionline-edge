@@ -279,7 +279,7 @@ namespace VisionLine.Launcher
             {
                 var psi = new ProcessStartInfo(pythonExe)
                 {
-                    Arguments = string.Format("\"{0}\" --data-dir \"{1}\" --port {2} --control-token \"{3}\"", serverScript, dataDir, port, token),
+                    Arguments = string.Format("\"{0}\" --data-dir \"{1}\" --port {2} --control-token=\"{3}\"", serverScript, dataDir, port, token),
                     WorkingDirectory = Path.GetDirectoryName(serverScript),
                     UseShellExecute = false,
                     CreateNoWindow = true,
@@ -417,7 +417,7 @@ namespace VisionLine.Launcher
             {
                 rng.GetBytes(buf);
             }
-            return Convert.ToBase64String(buf).Replace("+", "-").Replace("/", "_").TrimEnd('=');
+            return BitConverter.ToString(buf).Replace("-", "").ToLowerInvariant();
         }
     }
 
@@ -836,7 +836,7 @@ namespace VisionLine.Launcher
 
                 var psi = new ProcessStartInfo(_pythonExe)
                 {
-                    Arguments = string.Format("\"{0}\" --data-dir \"{1}\" --port {2} --control-token \"{3}\"", _serverScript, _dataDir, _port, _controlToken),
+                    Arguments = string.Format("\"{0}\" --data-dir \"{1}\" --port {2} --control-token=\"{3}\"", _serverScript, _dataDir, _port, _controlToken),
                     WorkingDirectory = Path.GetDirectoryName(_serverScript),
                     UseShellExecute = false,
                     CreateNoWindow = true,

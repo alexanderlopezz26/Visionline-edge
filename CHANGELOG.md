@@ -2,6 +2,23 @@
 
 All notable changes to **VisionLine Edge QA** are documented in this file. Prebuilt Windows x64 portable archives are published under [GitHub Releases](https://github.com/alexanderlopezz26/Visionline-edge/releases).
 
+## v0.8.0 — 2026-12-26
+
+### Added
+- Live 16×16 `<canvas>` anomaly heatmap overlay on the inspection viewer with toggle (`H`) and opacity slider.
+- Native top-layer `<dialog>` inspection detail drawer (click or `Enter` on any history row) showing preview, heatmap, photometric telemetry, delivery status, and direct links to JSON/review.
+- Structured inspection audit export endpoint (`/api/v1/inspections/export/?format=csv|jsonl`) with 1-click download actions in the HMI.
+- Multi-environment deployment support: `VISIONLINE_DB_ENGINE=sqlite` / `DATABASE_URL` zero-config mode, `Dockerfile`, and `docker-compose.yml` (PostgreSQL 18 + web + `runstation` worker).
+- Operator keyboard shortcuts (`Space` start/stop replay, `H` toggle heatmap, `1`–`4` switch views) and cross-document CSS View Transitions.
+
+### Performance
+- Eliminated per-poll model disk reloads in `compute_drift_summary()` by reusing cached `station.get_detector()` plus state-keyed drift memoization and SPC telemetry series.
+- Single-decode CV inference (`Detector.inspect_image`), single-pass `float32` photometric normalization + Sobel gradient in `PROTOCOL_V2`, cached ROI zone masks, and WebP previews with `ETag` + `Cache-Control: immutable` (`304 Not Modified`).
+- Added PostgreSQL `CONN_MAX_AGE=60` + `CONN_HEALTH_CHECKS=True`, database indexes (`0006_performance_indexes.py`), combined `status/?include=inspections` polling with adaptive backoff/visibility pause, and DOM-diffed history table updates.
+
+### Fixed
+- Fixed intermittent Windows portable launcher `--self-test` failure when generated `--control-token` started with `-` (now hex-encoded and passed as `--control-token=<value>`).
+
 ## v0.7.1 — 2026-12-23
 
 ### Added

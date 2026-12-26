@@ -68,7 +68,7 @@ def test_idempotency_and_image_trace(client, replay):
     row = response.json()
     assert row["image_sha256"] and row["model_version"]
     assert row["delivery"]["status"] == "acknowledged"
-    assert client.get(row["image_url"])["Content-Type"] == "image/png"
+    assert client.get(row["image_url"])["Content-Type"] in {"image/webp", "image/png"}
     assert submit(client, key=key).status_code == 200
     assert submit(client, key=key, image="001.png").status_code == 409
     assert Inspection.objects.count() == Delivery.objects.count() == 1

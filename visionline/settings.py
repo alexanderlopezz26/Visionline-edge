@@ -54,15 +54,33 @@ if os.environ.get("VISIONLINE_DB_SSLMODE"):
 if os.environ.get("VISIONLINE_DB_SSLROOTCERT"):
     _DB_OPTIONS["sslrootcert"] = os.environ["VISIONLINE_DB_SSLROOTCERT"].strip()
 
-DATABASES = {"default": {
-    "ENGINE": "django.db.backends.postgresql",
-    "NAME": os.environ.get("VISIONLINE_DB_NAME", "visionline"),
-    "USER": os.environ.get("VISIONLINE_DB_USER", "visionline"),
-    "PASSWORD": os.environ.get("VISIONLINE_DB_PASSWORD", ""),
-    "HOST": os.environ.get("VISIONLINE_DB_HOST", "127.0.0.1"),
-    "PORT": os.environ.get("VISIONLINE_DB_PORT", "5432"),
-    "TEST": {"NAME": "test_visionline"},
-    "OPTIONS": _DB_OPTIONS,
-}}
+_DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+_DB_ENGINE = os.environ.get("VISIONLINE_DB_ENGINE", "").strip().lower()
+_CONN_MAX_AGE = int(os.environ.get("VISIONLINE_DB_CONN_MAX_AGE", "60"))
+
+if _DB_ENGINE == "sqlite" or _DATABASE_URL.startswith("sqlite:///"):
+    _sqlite_path = (
+        _DATABASE_URL.removeprefix("sqlite:///")
+        if _DATABASE_URL.startswith("sqlite:///")
+        else os.environ.get("VISIONLINE_SQLITE_PATH", str(BASE_DIR / "visionline.sqlite3"))
+    )
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": _sqlite_path,
+        "OPTIONS": {"timeout": 20},
+    }}
+else:
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("VISIONLINE_DB_NAME", "visionline"),
+        "USER": os.environ.get("VISIONLINE_DB_USER", "visionline"),
+        "PASSWORD": os.environ.get("VISIONLINE_DB_PASSWORD", ""),
+        "HOST": os.environ.get("VISIONLINE_DB_HOST", "127.0.0.1"),
+        "PORT": os.environ.get("VISIONLINE_DB_PORT", "5432"),
+        "CONN_MAX_AGE": _CONN_MAX_AGE,
+        "CONN_HEALTH_CHECKS": True,
+        "TEST": {"NAME": "test_visionline"},
+        "OPTIONS": _DB_OPTIONS,
+    }}
 REPLAY_ROOT = Path(os.environ.get("VISIONLINE_REPLAY_DIR", BASE_DIR / "data/demo/replay")).resolve()
 MODEL_PATH = Path(os.environ.get("VISIONLINE_MODEL", BASE_DIR / "artifacts/demo.json")).resolve()

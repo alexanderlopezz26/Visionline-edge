@@ -461,18 +461,33 @@ def rollback_model_version(recipe_id, target_version_id=None) -> ModelVersion:
     return deploy_model_version(target.pk)
 
 
+_DRIFT_CACHE: dict[tuple, dict] = {}
+
+
 def compute_drift_summary(recipe: InspectionRecipe | None = None, *, window: int = 50) -> dict:
     """Compute lighting/contrast drift, false-reject rate, and borderline samples for human review."""
     qs = Inspection.objects.select_related("review").defer("preview").order_by("-created_at", "-id")
     if recipe is not None:
         qs = qs.filter(recipe=recipe)
-    recent = list(qs[:window])
 
     deployed = get_deployed_model(recipe)
+    latest_id = qs.values_list("id", flat=True).first()
+    review_count = InspectionReview.objects.filter(
+        inspection__recipe=recipe
+    ).count() if recipe is not None else InspectionReview.objects.count()
+    cache_key = (str(recipe.id) if recipe else None, window, str(deployed.id) if deployed else None, str(latest_id), review_count)
+    cached = _DRIFT_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    recent = list(qs[:window])
+
     baseline: dict = {}
     if deployed is not None:
         try:
-            det = Detector.load(resolve_safe_path(deployed.artifact_path, must_exist=True))
+            from . import station
+
+            det = station.get_detector(resolve_safe_path(deployed.artifact_path, must_exist=True))
             baseline = det.photometric_baseline or {}
         except (OSError, ValueError):
             baseline = {}
@@ -536,7 +551,20 @@ def compute_drift_summary(recipe: InspectionRecipe | None = None, *, window: int
         status = "warning"
         reasons.append(f"Elevated operator false-reject rate ({false_reject_rate * 100:.0f}%).")
 
-    return {
+    series = [
+        {
+            "part_id": row.part_id,
+            "decision": row.decision,
+            "score": round(row.score, 4) if row.score is not None else None,
+            "threshold": round(row.threshold, 4) if row.threshold is not None else None,
+            "mean_luma": row.telemetry.get("mean_luma") if isinstance(row.telemetry, dict) else None,
+            "std_luma": row.telemetry.get("std_luma") if isinstance(row.telemetry, dict) else None,
+            "latency_ms": round(row.latency_ms, 1) if row.latency_ms is not None else None,
+        }
+        for row in reversed(recent[:30])
+    ]
+
+    result = {
         "status": status,
         "window_size": len(recent),
         "fail_rate": fail_rate,
@@ -551,5 +579,10 @@ def compute_drift_summary(recipe: InspectionRecipe | None = None, *, window: int
         "baseline": baseline,
         "reasons": reasons,
         "borderline_samples": borderline,
+        "series": series,
         "auto_retrain_disabled": True,
     }
+    if len(_DRIFT_CACHE) >= 32:
+        _DRIFT_CACHE.clear()
+    _DRIFT_CACHE[cache_key] = result
+    return result

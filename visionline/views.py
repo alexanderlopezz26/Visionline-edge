@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import uuid
 
@@ -22,7 +24,7 @@ def body(request):
     return payload
 
 
-def serialize(record, *, events=False):
+def serialize(record, *, events=False, include_telemetry=False):
     delivery = record.delivery
     data = {
         "id": record.id, "part_id": record.part_id, "image_reference": record.image_reference,
@@ -39,6 +41,9 @@ def serialize(record, *, events=False):
             "expires_at": delivery.expires_at,
         },
     }
+    if events or include_telemetry:
+        tel = record.telemetry if isinstance(record.telemetry, dict) else {}
+        data["telemetry"] = tel
     if events:
         data["delivery"]["events"] = delivery.events
     return data
@@ -100,9 +105,25 @@ def inputs(request):
     return JsonResponse({"items": names})
 
 
+def _recent_inspections_payload(limit=30):
+    rows = list(Inspection.objects.select_related("delivery").defer("preview")[:limit])
+    return [serialize(row, include_telemetry=(idx == 0)) for idx, row in enumerate(rows)]
+
+
+def _wants_inspections(request, payload=None):
+    return (
+        request.GET.get("include") == "inspections"
+        or request.headers.get("X-VisionLine-Include") == "inspections"
+        or (isinstance(payload, dict) and payload.get("include") == "inspections")
+    )
+
+
 @require_GET
 def status(request):
-    return JsonResponse(state(Station.objects.filter(pk=1).first() or Station()))
+    payload = state(Station.objects.filter(pk=1).first() or Station())
+    if _wants_inspections(request):
+        payload["items"] = _recent_inspections_payload(30)
+    return JsonResponse(payload)
 
 
 @require_POST
@@ -112,7 +133,10 @@ def commands(request):
         action, mode = payload.get("action"), payload.get("mode")
         if not isinstance(action, str) or (mode is not None and not isinstance(mode, str)):
             raise ValueError("Invalid command")
-        return JsonResponse(state(station.command(action, mode)))
+        result = state(station.command(action, mode))
+        if _wants_inspections(request, payload):
+            result["items"] = _recent_inspections_payload(30)
+        return JsonResponse(result)
     except (ValueError, UnicodeError) as exc:
         return error(exc)
 
@@ -120,8 +144,7 @@ def commands(request):
 @require_http_methods(["GET", "POST"])
 def inspections(request):
     if request.method == "GET":
-        rows = Inspection.objects.select_related("delivery").defer("preview")[:30]
-        return JsonResponse({"items": [serialize(row) for row in rows]})
+        return JsonResponse({"items": _recent_inspections_payload(30)})
     try:
         payload = body(request)
         part_id, name = payload.get("part_id"), payload.get("image")
@@ -148,7 +171,58 @@ def detail(request, key):
 @require_GET
 def preview(request, key):
     record = get_object_or_404(Inspection.objects.only("preview"), pk=key, preview__isnull=False)
-    return HttpResponse(bytes(record.preview), content_type="image/png")
+    raw = bytes(record.preview)
+    etag = f'"{key}"'
+    if request.headers.get("If-None-Match") == etag:
+        resp = HttpResponse(status=304)
+        resp["ETag"] = etag
+        resp["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
+    content_type = "image/webp" if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP" else "image/png"
+    resp = HttpResponse(raw, content_type=content_type)
+    resp["ETag"] = etag
+    resp["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
+
+
+@require_GET
+def export_inspections(request):
+    fmt = request.GET.get("format", "csv").strip().lower()
+    if fmt not in {"csv", "jsonl"}:
+        return JsonResponse({"error": "Supported export formats are csv and jsonl"}, status=400)
+    limit = min(max(int(request.GET.get("limit", "500") or 500), 1), 2000)
+    rows = list(Inspection.objects.select_related("delivery").defer("preview")[:limit])
+    if fmt == "jsonl":
+        lines = []
+        for row in rows:
+            item = serialize(row, include_telemetry=False)
+            item["id"] = str(item["id"])
+            item["created_at"] = row.created_at.isoformat()
+            item["delivery"]["id"] = str(item["delivery"]["id"])
+            for ts_key in ("applied_at", "acknowledged_at", "expires_at"):
+                val = item["delivery"].get(ts_key)
+                if val is not None:
+                    item["delivery"][ts_key] = val.isoformat()
+            lines.append(json.dumps(item, ensure_ascii=False))
+        resp = HttpResponse("\n".join(lines) + ("\n" if lines else ""), content_type="application/x-ndjson; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="visionline-inspections.jsonl"'
+        return resp
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "id", "created_at", "part_id", "image_reference", "decision",
+        "score", "threshold", "inference_ms", "latency_ms", "model_version",
+        "delivery_status", "delivery_attempts", "error",
+    ])
+    for row in rows:
+        writer.writerow([
+            str(row.id), row.created_at.isoformat(), row.part_id, row.image_reference, row.decision,
+            row.score, row.threshold, row.inference_ms, row.latency_ms, row.model_version,
+            row.delivery.status, row.delivery.attempts, row.error,
+        ])
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="visionline-inspections.csv"'
+    return resp
 
 
 @require_GET

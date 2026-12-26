@@ -83,6 +83,7 @@ def inspect(inspection_id, part_id, name, *, replay_run_id=None):
         "model_version_record": deployed_mv,
         "telemetry": {},
     }
+    raw_img = None
     try:
         root = active_replay_root()
         path = root / name
@@ -90,10 +91,11 @@ def inspect(inspection_id, part_id, name, *, replay_run_id=None):
             raise InvalidImage("Image reference escaped replay directory")
         data = image_bytes(path)
         fields["image_sha256"] = digest(data)
-        thumbnail = decode(data, resize=False)
+        raw_img = decode(data, resize=False)
+        thumbnail = raw_img.copy()
         thumbnail.thumbnail((640, 640))
         buffer = io.BytesIO()
-        thumbnail.save(buffer, format="PNG")
+        thumbnail.save(buffer, format="WEBP", quality=82, method=4)
         fields["preview"] = buffer.getvalue()
     except (OSError, ValueError, RuntimeError):
         fields["error"] = "invalid_image"
@@ -117,10 +119,11 @@ def inspect(inspection_id, part_id, name, *, replay_run_id=None):
                 else detector.threshold
             )
             fields.update(threshold=thresh, model_version=detector.version, protocol=detector.protocol)
-            score, telemetry, heatmap = detector.inspect_bytes(data, zones=zones)
+            score, telemetry, heatmap = detector.inspect_image(raw_img, zones=zones)
             result = decision(score, thresh)
             telemetry["threshold_margin"] = round(float(score - thresh), 5) if result != "ERROR" else None
             telemetry["heatmap_max"] = float(max(max(row) for row in heatmap)) if heatmap else 0.0
+            telemetry["heatmap"] = heatmap
             fields.update(score=score if result != "ERROR" else None, decision=result, telemetry=telemetry)
             if result == "ERROR":
                 fields["error"] = "invalid_score"
@@ -129,13 +132,12 @@ def inspect(inspection_id, part_id, name, *, replay_run_id=None):
             fields["error"] = "inference_failed"
         fields["inference_ms"] = (time.perf_counter_ns() - inference) / 1e6
 
+    fields["latency_ms"] = (time.perf_counter_ns() - started) / 1e6
     record = Inspection.objects.create(
         id=inspection_id, part_id=part_id, image_reference=name, replay_run_id=replay_run_id, **fields
     )
     now = timezone.now()
     delivery = Delivery.objects.create(inspection=record, expires_at=now + controller.TTL, next_attempt=now)
-    record.latency_ms = (time.perf_counter_ns() - started) / 1e6
-    record.save(update_fields=["latency_ms"])
     return record, delivery
 
 

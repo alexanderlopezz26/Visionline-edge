@@ -5,6 +5,7 @@ import io
 import json
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -98,33 +99,39 @@ def normalize_zones(zones: list[dict] | None) -> list[dict]:
     return normalized
 
 
+@lru_cache(maxsize=64)
+def _cached_zone_mask(grid_size: int, zones_key: tuple[tuple[str, float, float, float, float, float], ...]) -> np.ndarray:
+    centers = (np.arange(grid_size, dtype=np.float32) + 0.5) / grid_size
+    yy, xx = np.meshgrid(centers, centers, indexing="ij")
+
+    includes = [z for z in zones_key if z[0] == "include"]
+    excludes = [z for z in zones_key if z[0] == "exclude"]
+
+    if includes:
+        mask = np.zeros((grid_size, grid_size), dtype=np.float32)
+        for _, x, y, w, h, weight in includes:
+            inside = (xx >= x) & (xx <= x + w) & (yy >= y) & (yy <= y + h)
+            mask = np.where(inside, np.maximum(mask, weight), mask)
+    else:
+        mask = np.ones((grid_size, grid_size), dtype=np.float32)
+
+    for _, x, y, w, h, _ in excludes:
+        inside = (xx >= x) & (xx <= x + w) & (yy >= y) & (yy <= y + h)
+        mask = np.where(inside, np.float32(0.0), mask)
+
+    if not np.any(mask > 0):
+        raise ValueError("Active inspection mask excludes the entire frame")
+    mask.setflags(write=False)
+    return mask
+
+
 def build_zone_mask(grid_size: int, zones: list[dict] | None) -> np.ndarray:
     """Build a resolution-invariant weight mask on a (grid_size, grid_size) grid."""
     valid = normalize_zones(zones)
     if not valid:
         return np.ones((grid_size, grid_size), dtype=np.float64)
-
-    centers = (np.arange(grid_size, dtype=np.float64) + 0.5) / grid_size
-    yy, xx = np.meshgrid(centers, centers, indexing="ij")
-
-    includes = [z for z in valid if z["kind"] == "include"]
-    excludes = [z for z in valid if z["kind"] == "exclude"]
-
-    if includes:
-        mask = np.zeros((grid_size, grid_size), dtype=np.float64)
-        for z in includes:
-            inside = (xx >= z["x"]) & (xx <= z["x"] + z["w"]) & (yy >= z["y"]) & (yy <= z["y"] + z["h"])
-            mask = np.where(inside, np.maximum(mask, z["weight"]), mask)
-    else:
-        mask = np.ones((grid_size, grid_size), dtype=np.float64)
-
-    for z in excludes:
-        inside = (xx >= z["x"]) & (xx <= z["x"] + z["w"]) & (yy >= z["y"]) & (yy <= z["y"] + z["h"])
-        mask = np.where(inside, 0.0, mask)
-
-    if not np.any(mask > 0):
-        raise ValueError("Active inspection mask excludes the entire frame")
-    return mask
+    zones_key = tuple((z["kind"], z["x"], z["y"], z["w"], z["h"], z["weight"]) for z in valid)
+    return _cached_zone_mask(grid_size, zones_key)
 
 
 def capture_telemetry(rgb: np.ndarray, source_resolution: tuple[int, int] | None = None) -> dict:
@@ -142,27 +149,34 @@ def capture_telemetry(rgb: np.ndarray, source_resolution: tuple[int, int] | None
 
 
 def _sobel_magnitude(gray: np.ndarray) -> np.ndarray:
-    padded = np.pad(gray, 1, mode="edge")
+    g = np.asarray(gray, dtype=np.float32)
+    padded = np.pad(g, 1, mode="edge")
     gx = (
         -padded[:-2, :-2] + padded[:-2, 2:]
         - 2.0 * padded[1:-1, :-2] + 2.0 * padded[1:-1, 2:]
         - padded[2:, :-2] + padded[2:, 2:]
-    ) * 0.25
+    ) * np.float32(0.25)
     gy = (
         -padded[:-2, :-2] - 2.0 * padded[:-2, 1:-1] - padded[:-2, 2:]
         + padded[2:, :-2] + 2.0 * padded[2:, 1:-1] + padded[2:, 2:]
-    ) * 0.25
+    ) * np.float32(0.25)
     return np.hypot(gx, gy)
 
 
 def _photometric_normalize(rgb: np.ndarray, pixel_mask: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Normalize exposure/gain globally using active region mean/std while preserving local anomalies."""
-    luma = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    rgb32 = np.asarray(rgb, dtype=np.float32)
+    luma = (
+        np.float32(0.299) * rgb32[..., 0]
+        + np.float32(0.587) * rgb32[..., 1]
+        + np.float32(0.114) * rgb32[..., 2]
+    )
     active = luma[pixel_mask] if pixel_mask is not None and np.any(pixel_mask) else luma.ravel()
-    mean = float(active.mean())
-    scale = max(float(active.std()), 0.08)
-    norm_rgb = np.clip((rgb - mean) / scale, -4.0, 4.0)
-    norm_luma = np.clip((luma - mean) / scale, -4.0, 4.0)
+    mean = np.float32(active.mean())
+    scale = np.float32(max(float(active.std()), 0.08))
+    inv_scale = np.float32(1.0) / scale
+    norm_rgb = np.clip((rgb32 - mean) * inv_scale, np.float32(-4.0), np.float32(4.0))
+    norm_luma = np.clip((luma - mean) * inv_scale, np.float32(-4.0), np.float32(4.0))
     grad = _sobel_magnitude(norm_luma)
     return norm_rgb, grad
 
@@ -172,9 +186,7 @@ def patch_features(rgb: np.ndarray, patch_size: int) -> np.ndarray:
     return np.concatenate((patches.mean(axis=(1, 3)), patches.std(axis=(1, 3))), axis=-1)
 
 
-def v2_patch_features(rgb: np.ndarray, patch_size: int, pixel_mask: np.ndarray | None = None) -> np.ndarray:
-    """Photometrically normalized RGB + Sobel gradient descriptors per patch (8 channels)."""
-    norm_rgb, grad = _photometric_normalize(rgb, pixel_mask=pixel_mask)
+def _v2_patch_features_from_normalized(norm_rgb: np.ndarray, grad: np.ndarray, patch_size: int) -> np.ndarray:
     grid = SIDE // patch_size
     p_rgb = norm_rgb.reshape(grid, patch_size, grid, patch_size, 3)
     p_grad = grad.reshape(grid, patch_size, grid, patch_size)
@@ -187,6 +199,12 @@ def v2_patch_features(rgb: np.ndarray, patch_size: int, pixel_mask: np.ndarray |
         ),
         axis=-1,
     )
+
+
+def v2_patch_features(rgb: np.ndarray, patch_size: int, pixel_mask: np.ndarray | None = None) -> np.ndarray:
+    """Photometrically normalized RGB + Sobel gradient descriptors per patch (8 channels)."""
+    norm_rgb, grad = _photometric_normalize(rgb, pixel_mask=pixel_mask)
+    return _v2_patch_features_from_normalized(norm_rgb, grad, patch_size)
 
 
 def features(data: bytes) -> np.ndarray:
@@ -274,12 +292,13 @@ class Detector:
             norm = max(float(hm.max()), 1e-6)
             return val, np.round(hm / norm, 3).tolist()
 
-        # PROTOCOL_V2: photometric normalization + multiscale (8x8 and 4x4) + Sobel gradient
+        # PROTOCOL_V2: single-pass photometric normalization + multiscale (8x8 and 4x4) + Sobel gradient
         pixel_mask = (build_zone_mask(SIDE, active_zones) > 0) if active_zones else None
         fine_mask = build_zone_mask(SIDE // FINE_PATCH, active_zones) if active_zones else None
 
-        coarse_desc = v2_patch_features(rgb, PATCH, pixel_mask=pixel_mask)
-        fine_desc = v2_patch_features(rgb, FINE_PATCH, pixel_mask=pixel_mask)
+        norm_rgb, grad = _photometric_normalize(rgb, pixel_mask=pixel_mask)
+        coarse_desc = _v2_patch_features_from_normalized(norm_rgb, grad, PATCH)
+        fine_desc = _v2_patch_features_from_normalized(norm_rgb, grad, FINE_PATCH)
 
         c_raw = patch_score(coarse_desc, self.center, self.scale, mask=coarse_mask, top_k=4)
         f_raw = patch_score(fine_desc, self.fine_center, self.fine_scale, mask=fine_mask, top_k=4)
@@ -297,16 +316,18 @@ class Detector:
     def score(self, data: bytes, *, zones: list[dict] | None = None) -> float:
         return float(self.score_array(image_array(data), zones=zones, return_heatmap=False))
 
-    def inspect_bytes(self, data: bytes, *, zones: list[dict] | None = None) -> tuple[float, dict, list[list[float]]]:
-        raw_img = decode(data, resize=False)
+    def inspect_image(self, raw_img: Image.Image, *, zones: list[dict] | None = None) -> tuple[float, dict, list[list[float]]]:
         src_res = raw_img.size
         resized = raw_img.resize((SIDE, SIDE), Image.Resampling.BILINEAR)
-        rgb = np.asarray(resized, dtype=np.float64) / 255.0
+        rgb = np.asarray(resized, dtype=np.float32) / np.float32(255.0)
         tel = capture_telemetry(rgb, source_resolution=src_res)
         active_zones = self._effective_zones(zones)
         tel["zone_count"] = len(active_zones)
         val, heatmap = self.score_array(rgb, zones=active_zones, return_heatmap=True)
         return float(val), tel, heatmap
+
+    def inspect_bytes(self, data: bytes, *, zones: list[dict] | None = None) -> tuple[float, dict, list[list[float]]]:
+        return self.inspect_image(decode(data, resize=False), zones=zones)
 
     @classmethod
     def load(cls, path: Path) -> Detector:
