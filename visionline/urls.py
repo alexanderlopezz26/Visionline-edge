@@ -15,6 +15,7 @@ urlpatterns = [
     path("review/", reviews.queue, name="review-queue"),
     path("review/<uuid:key>/", reviews.detail, name="review-detail"),
     path("api/v1/inspections/", views.inspections),
+    path("api/v1/inspections/upload/", views.upload_inspection, name="api-inspections-upload"),
     path("api/v1/inspections/export/", views.export_inspections, name="api-inspections-export"),
     path("api/v1/inspections/<uuid:key>/", views.detail),
     path("api/v1/inspections/<uuid:key>/image/", views.preview, name="inspection-preview"),

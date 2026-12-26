@@ -144,7 +144,20 @@ def commands(request):
 @require_http_methods(["GET", "POST"])
 def inspections(request):
     if request.method == "GET":
-        return JsonResponse({"items": _recent_inspections_payload(30)})
+        decision_filter = (request.GET.get("decision") or "").strip().upper()
+        query = (request.GET.get("q") or "").strip()[:100]
+        try:
+            limit = min(max(int(request.GET.get("limit") or "30"), 1), 200)
+            offset = max(int(request.GET.get("offset") or "0"), 0)
+        except ValueError:
+            return JsonResponse({"error": "Invalid limit or offset"}, status=400)
+        qs = Inspection.objects.select_related("delivery").defer("preview")
+        if decision_filter in {"PASS", "FAIL", "ERROR"}:
+            qs = qs.filter(decision=decision_filter)
+        if query:
+            qs = qs.filter(part_id__icontains=query)
+        rows = list(qs[offset:offset + limit])
+        return JsonResponse({"items": [serialize(row, include_telemetry=(idx == 0)) for idx, row in enumerate(rows)]})
     try:
         payload = body(request)
         part_id, name = payload.get("part_id"), payload.get("image")
@@ -160,6 +173,65 @@ def inspections(request):
         return JsonResponse(serialize(record, events=True), status=201 if created else 200)
     except (ValueError, UnicodeError) as exc:
         return error(exc)
+
+
+@require_POST
+def upload_inspection(request):
+    """Inspect a user-uploaded PNG/JPEG image directly (strips EXIF via RGB decode)."""
+    import time
+
+    from .vision import MAX_BYTES, InvalidImage, decision as score_decision, decode, digest
+
+    uploaded = request.FILES.get("image")
+    if uploaded is None:
+        return JsonResponse({"error": "Image file is required."}, status=400)
+    if uploaded.size <= 0 or uploaded.size > MAX_BYTES:
+        return JsonResponse({"error": "Image must be between 1 byte and 8 MiB."}, status=413)
+    raw = uploaded.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        return JsonResponse({"error": "Image must be between 1 byte and 8 MiB."}, status=413)
+    part_id = (request.POST.get("part_id") or f"WEB-{uuid.uuid4().hex[:8].upper()}").strip()[:100]
+    if not part_id or not part_id.isprintable():
+        return JsonResponse({"error": "Invalid part ID."}, status=400)
+    try:
+        started = time.perf_counter_ns()
+        clean_img = decode(raw, resize=False)
+        detector = station.get_detector()
+        score, telemetry, heatmap = detector.inspect_image(clean_img)
+        elapsed_ms = round((time.perf_counter_ns() - started) / 1_000_000, 3)
+        telemetry_payload = dict(telemetry or {})
+        telemetry_payload["heatmap"] = heatmap
+        preview_buf = io.BytesIO()
+        clean_img.thumbnail((384, 384))
+        clean_img.save(preview_buf, format="WEBP", quality=82)
+        record = Inspection.objects.create(
+            id=uuid.uuid4(),
+            part_id=part_id,
+            image_reference=f"upload:{(uploaded.name or 'image')[:80]}",
+            image_sha256=digest(raw),
+            model_version=detector.version,
+            protocol=detector.protocol,
+            threshold=detector.threshold,
+            score=score,
+            decision=score_decision(score, detector.threshold),
+            inference_ms=elapsed_ms,
+            latency_ms=elapsed_ms,
+            preview=preview_buf.getvalue(),
+            telemetry=telemetry_payload,
+        )
+        now_ts = timezone.now()
+        Delivery.objects.create(
+            inspection=record,
+            status="acknowledged",
+            attempts=1,
+            expires_at=now_ts,
+            next_attempt=now_ts,
+            acknowledged_at=now_ts,
+            events=[{"status": "web_upload"}],
+        )
+        return JsonResponse(serialize(record, events=True, include_telemetry=True), status=201)
+    except InvalidImage as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
 
 
 @require_GET

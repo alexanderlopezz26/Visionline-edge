@@ -1453,3 +1453,16 @@ html[data-theme="dark"] dialog.inspection-drawer {
 html[data-theme="dark"] .history-row:hover {
   background: rgb(14 165 233 / 12%);
 }
+
+/* Skeleton shimmer for initial station load and async evidence updates */
+@keyframes visionline-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-line {
+  height: 1rem;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-subtle) 25%, var(--border) 50%, var(--surface-subtle) 75%);
+  background-size: 200% 100%;
+  animation: visionline-shimmer 1.35s ease-in-out infinite;
+}

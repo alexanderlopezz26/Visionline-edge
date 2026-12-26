@@ -111,6 +111,6 @@ Para ejecutar el reloj de estación desacoplado del navegador o correr pruebas y
 
 - **CI (`.github/workflows/ci.yml`)**: ejecuta **Ruff**, `pip check`, chequeos/migraciones de Django sobre **PostgreSQL 18**, Playwright Chromium E2E + `pytest` con cobertura (`pytest-cov`), y validación del paquete portable Windows x64. Ver [docs/ci-cd.md](docs/ci-cd.md) *(en inglés)*.
 - **Alcance**: el detector en CPU asume iluminación estable y piezas alineadas; todas las salidas de controlador son simuladas localmente en `127.0.0.1` (*dry-run* seguro).
-- **Despliegue web / Docker con HTTPS**: detrás de un proxy TLS (Hugging Face Spaces, Render, AWS ALB o Nginx), configura `VISIONLINE_DEPLOYMENT_MODE=web`, `VISIONLINE_HTTPS_ONLY=1`, `VISIONLINE_ALLOWED_HOSTS=<tu-dominio>` y `DATABASE_URL=postgresql://...` (soporta `${PORT:-8000}`; mantiene `local` y `0` por defecto en el portable).
+- **Despliegue web / Docker con HTTPS**: detrás de un proxy TLS (Hugging Face Spaces, Render, AWS ALB o Nginx), configura `VISIONLINE_DEPLOYMENT_MODE=web`, `VISIONLINE_HTTPS_ONLY=1`, `VISIONLINE_ALLOWED_HOSTS=<tu-dominio>` y `DATABASE_URL=postgresql://...` (soporta `${PORT:-8000}`, subida directa de imágenes `POST /api/v1/inspections/upload/`, filtros/paginación, `manage.py seed_demo`, Bandit SAST en CI y `.github/workflows/deploy-web.yml`; mantiene `local` y `0` por defecto en el portable).
 
 Consulta [CHANGELOG.md](CHANGELOG.md) *(en inglés)* y [SECURITY.md](SECURITY.md) *(en inglés)*. Licencia [MIT](LICENSE).
