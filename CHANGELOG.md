@@ -14,6 +14,7 @@ All notable changes to **VisionLine Edge QA** are documented in this file. Prebu
 - Added real image upload inspection endpoint (`POST /api/v1/inspections/upload/` with EXIF stripping and WebP previews), filtering/pagination (`?decision=`, `?q=`, `?limit=`, `?offset=`) on `/api/v1/inspections/`, idempotent `manage.py seed_demo`, skeleton shimmer CSS, Bandit SAST in CI, and optional `.github/workflows/deploy-web.yml`.
 - Wired direct PNG/JPEG file upload inspection UI directly into `station.html` and `station.js` with live decision/score/latency readout and automatic station refresh.
 - Added bounded per-IP upload rate limiting (`429 Too Many Requests`, max 20 uploads / 5 min) on `POST /api/v1/inspections/upload/` plus collapsible 3-step quick-start guide and public demo sandbox notice in `station.html`.
+- Redesigned appearance controls with a 3-state segmented control (System / Light / Dark) and circular `document.startViewTransition()` clip-path reveal, fixed dark-mode preview checkerboard rendering and telemetry alignment, and refined mobile header ergonomics.
 
 ## v0.8.0 — 2026-12-26
 

@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f3f6f7">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}VisionLine Edge QA{% endblock %}</title>
@@ -39,21 +40,42 @@
         <span class="cluster-dot" aria-hidden="true"></span>
         <span id="cluster-health-label">Local cluster</span>
       </span>
-      <label class="header-select-control" for="lang-select">
-        <span data-i18n="selector.language">Language</span>
+      <label class="lang-pill" for="lang-select">
+        <svg class="util-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 0 0 18M12 3a14.5 14.5 0 0 1 0 18"/>
+        </svg>
+        <span class="visually-hidden" data-i18n="selector.language">Language</span>
         <select id="lang-select" name="language" aria-label="Interface language" data-i18n-aria-label="selector.language.aria">
           <option value="en" data-i18n-ignore>English</option>
           <option value="es" data-i18n-ignore>Español</option>
         </select>
       </label>
-      <label class="header-select-control" for="theme-select">
-        <span data-i18n="selector.theme">Theme</span>
-        <select id="theme-select" name="theme" aria-label="Color theme" data-i18n-aria-label="selector.theme.aria">
-          <option value="system" data-theme-option="system" data-i18n="theme.system">System</option>
-          <option value="light" data-theme-option="light" data-i18n="theme.light">Light</option>
-          <option value="dark" data-theme-option="dark" data-i18n="theme.dark">Dark</option>
-        </select>
-      </label>
+      <div class="theme-segmented" role="group" aria-label="Color theme" data-i18n-aria-label="selector.theme.aria" data-active-index="0">
+        <span class="theme-segmented-indicator" aria-hidden="true"></span>
+        <button type="button" class="theme-seg-btn" data-theme-option="system" aria-pressed="true" title="System" aria-label="System">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="12" rx="2"/>
+            <path d="M8 20h8M12 16v4"/>
+          </svg>
+        </button>
+        <button type="button" class="theme-seg-btn" data-theme-option="light" aria-pressed="false" title="Light" aria-label="Light">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+        </button>
+        <button type="button" class="theme-seg-btn" data-theme-option="dark" aria-pressed="false" title="Dark" aria-label="Dark">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+      <select id="theme-select" class="visually-hidden theme-native-select" name="theme" tabindex="-1" aria-hidden="true">
+        <option value="system" data-theme-option="system" data-i18n="theme.system">System</option>
+        <option value="light" data-theme-option="light" data-i18n="theme.light">Light</option>
+        <option value="dark" data-theme-option="dark" data-i18n="theme.dark">Dark</option>
+      </select>
     </div>
   </header>
 
