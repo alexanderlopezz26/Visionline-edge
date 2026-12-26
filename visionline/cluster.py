@@ -642,11 +642,15 @@ def check_system_health() -> dict:
     db_started = monotonic()
     try:
         with connection.cursor() as cur:
-            cur.execute("SELECT 1, current_setting('server_version')")
+            if connection.vendor == "sqlite":
+                cur.execute("SELECT 1, sqlite_version()")
+            else:
+                cur.execute("SELECT 1, current_setting('server_version')")
             row = cur.fetchone()
         layers["database_reachable"] = True
         details["database_latency_ms"] = round((monotonic() - db_started) * 1000)
-        details["database_version"] = str(row[1]).split()[0] if row and len(row) > 1 else ""
+        ver = str(row[1]).split()[0] if row and len(row) > 1 else ""
+        details["database_version"] = f"sqlite-{ver}" if connection.vendor == "sqlite" else ver
     except Exception as exc:
         details["database_latency_ms"] = round((monotonic() - db_started) * 1000)
         details["database_error"] = type(exc).__name__

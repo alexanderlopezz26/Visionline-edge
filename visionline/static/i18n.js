@@ -371,6 +371,29 @@
     "Human disposition supplements the machine decision; it does not overwrite it.":
       "La disposición humana complementa la decisión de máquina; no la sobrescribe.",
 
+    // Live anomaly heatmap, inspection drawer, export & operator shortcuts
+    "Anomaly heatmap overlay controls": "Controles de mapa de calor de anomalías",
+    "Heatmap": "Mapa de calor",
+    "Toggle anomaly heatmap (H)": "Alternar mapa de calor de anomalías (H)",
+    "Heatmap opacity": "Opacidad del mapa de calor",
+    "Export inspection audit": "Exportar auditoría de inspecciones",
+    "Export CSV": "Exportar CSV",
+    "Export JSONL": "Exportar JSONL",
+    "Keyboard shortcuts": "Atajos de teclado",
+    "Space": "Espacio",
+    "Start / stop replay": "Iniciar / detener replay",
+    "Toggle heatmap": "Alternar mapa de calor",
+    "Switch views": "Cambiar vista",
+    "Click any row to inspect details": "Haz clic en cualquier fila para inspeccionar detalles",
+    "Inspection detail": "Detalle de inspección",
+    "Close": "Cerrar",
+    "Close inspection detail": "Cerrar detalle de inspección",
+    "No preview stored": "Sin vista previa guardada",
+    "Inference / total": "Inferencia / total",
+    "Photometric (luma / std)": "Fotométrica (luma / desv.)",
+    "Model / protocol": "Modelo / protocolo",
+    "Raw JSON": "JSON sin procesar",
+
     // Remote auth, DB unavailable & HTTP error pages
     "Remote Access Sign In for VisionLine Edge QA": "Acceso remoto — VisionLine Edge QA",
     "Protected remote session": "Sesión remota protegida",
