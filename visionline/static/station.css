@@ -1466,3 +1466,13 @@ html[data-theme="dark"] .history-row:hover {
   background-size: 200% 100%;
   animation: visionline-shimmer 1.35s ease-in-out infinite;
 }
+
+.upload-dropzone {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border-strong);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}

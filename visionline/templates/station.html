@@ -76,6 +76,18 @@
           <p id="single-status" class="helper-text" role="status"></p>
           <a id="single-record" class="text-link" hidden target="_blank" rel="noopener">Open inspection record</a>
         </div>
+        <form id="upload-form" class="upload-dropzone" enctype="multipart/form-data">
+          <div class="field">
+            <label for="upload-image">Or upload your own PNG / JPEG image (EXIF stripped)</label>
+            <input id="upload-image" name="image" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required>
+          </div>
+          <div class="field">
+            <label for="upload-part">Upload label (optional)</label>
+            <input id="upload-part" name="part_id" maxlength="100" autocomplete="off" placeholder="e.g. WEB-001">
+          </div>
+          <button id="upload-submit" class="button button-secondary" type="submit">Inspect uploaded file</button>
+          <p id="upload-status" class="helper-text" role="status" aria-live="polite"></p>
+        </form>
       </div>
     </details>
 
