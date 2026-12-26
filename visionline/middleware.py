@@ -109,17 +109,21 @@ def _apply_security_headers(response):
     response["Content-Security-Policy"] = (
         "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     )
+    response.setdefault("Referrer-Policy", "same-origin")
+    response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
     return response
 
 
 class loopback_only:
-    """Enforce loopback origin, opt-in remote auth gate, CSP headers, and 503 DB guard."""
+    """Enforce loopback origin (in local mode), opt-in remote auth gate, CSP headers, and 503 DB guard."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.META.get("REMOTE_ADDR") not in {"127.0.0.1", "::1"}:
+        web_mode = getattr(settings, "VISIONLINE_DEPLOYMENT_MODE", "local") == "web"
+        if not web_mode and request.META.get("REMOTE_ADDR") not in {"127.0.0.1", "::1"}:
             return _apply_security_headers(HttpResponse(status=403))
 
         remote = False
@@ -139,6 +143,7 @@ class loopback_only:
 
             exempt = (
                 path == "/healthz/"
+                or path == "/readyz/"
                 or path == "/remote-auth/"
                 or path == "/remote-auth/logout/"
                 or path.startswith(settings.STATIC_URL)
