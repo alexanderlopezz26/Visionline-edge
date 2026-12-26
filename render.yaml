@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: visionline-edge-qa
+    runtime: docker
+    plan: free
+    healthCheckPath: /readyz/
+    envVars:
+      - key: VISIONLINE_DEPLOYMENT_MODE
+        value: "web"
+      - key: VISIONLINE_HTTPS_ONLY
+        value: "1"
+      - key: VISIONLINE_DB_ENGINE
+        value: "sqlite"
+      - key: VISIONLINE_SQLITE_PATH
+        value: "/tmp/visionline.sqlite3"
+      - key: VISIONLINE_SECRET
+        generateValue: true
