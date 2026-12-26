@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.dashboard),
     path("plant/", plant_views.studio, name="plant-studio"),
     path("healthz/", remote_auth_views.healthz, name="healthz"),
+    path("readyz/", remote_auth_views.healthz, name="readyz"),
     path("api/v1/ui-preferences/", remote_auth_views.ui_preferences, name="api-ui-preferences"),
     path("remote-auth/", remote_auth_views.remote_auth, name="remote-auth"),
     path("remote-auth/logout/", remote_auth_views.remote_logout, name="remote-logout"),

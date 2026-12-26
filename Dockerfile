@@ -2,6 +2,7 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    VISIONLINE_DEPLOYMENT_MODE=web \
     VISIONLINE_DB_ENGINE=sqlite \
     VISIONLINE_SQLITE_PATH=/data/visionline.sqlite3
 
@@ -20,4 +21,4 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && waitress-serve --host=0.0.0.0 --port=8000 visionline.wsgi:application"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && waitress-serve --host=0.0.0.0 --port=${PORT:-8000} visionline.wsgi:application"]

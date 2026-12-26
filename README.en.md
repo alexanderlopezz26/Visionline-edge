@@ -111,5 +111,6 @@ Run the decoupled station clock, test suite, or latency benchmark:
 
 - **CI (`.github/workflows/ci.yml`)**: runs **Ruff**, `pip check`, Django checks/migrations against **PostgreSQL 18**, Playwright Chromium E2E + `pytest` with coverage (`pytest-cov`), and Windows x64 portable smoke tests. See [docs/ci-cd.md](docs/ci-cd.md).
 - **Scope**: the CPU detector assumes stable lighting and aligned parts; all controller outputs run as a safe local dry-run simulator bound to `127.0.0.1`.
+- **Web / Docker HTTPS deployment**: behind a TLS reverse proxy (Hugging Face Spaces, Render, AWS ALB, or Nginx), set `VISIONLINE_DEPLOYMENT_MODE=web`, `VISIONLINE_HTTPS_ONLY=1`, `VISIONLINE_ALLOWED_HOSTS=<your-domain>`, and `DATABASE_URL=postgresql://...` (supports `${PORT:-8000}`; defaults to `local` and `0` for portable builds).
 
 See [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md). Released under the [MIT License](LICENSE).

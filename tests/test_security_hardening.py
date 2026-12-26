@@ -1,9 +1,13 @@
 import json
+import os
+import subprocess
+import sys
 import uuid
 
 import pytest
 
 from visionline import cluster, plant_ops, remote_auth_views
+from visionline.settings import build_database_config
 
 pytestmark = pytest.mark.django_db
 
@@ -73,3 +77,49 @@ def test_remote_auth_ignores_spoofed_cf_ip_locally_and_caps_memory():
             return "127.0.0.1:8000"
 
     assert remote_auth_views._client_key(_FakeReq()) == "127.0.0.1"
+
+
+def test_https_only_settings_and_allowed_hosts():
+    env = os.environ.copy()
+    env.update(
+        {
+            "VISIONLINE_HTTPS_ONLY": "1",
+            "VISIONLINE_DEPLOYMENT_MODE": "web",
+            "VISIONLINE_ALLOWED_HOSTS": "qa.example.com, edge.example.com",
+            "VISIONLINE_DB_ENGINE": "sqlite",
+            "DJANGO_SETTINGS_MODULE": "visionline.settings",
+        }
+    )
+    code = (
+        "from django.conf import settings; "
+        "assert settings.SECURE_SSL_REDIRECT is True; "
+        "assert settings.SESSION_COOKIE_SECURE is True; "
+        "assert settings.CSRF_COOKIE_SECURE is True; "
+        "assert settings.SECURE_HSTS_SECONDS == 31536000; "
+        "assert settings.SECURE_HSTS_PRELOAD is True; "
+        "assert settings.VISIONLINE_DEPLOYMENT_MODE == 'web'; "
+        "assert 'qa.example.com' in settings.ALLOWED_HOSTS; "
+        "assert 'https://edge.example.com' in settings.CSRF_TRUSTED_ORIGINS"
+    )
+    result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_web_mode_allows_proxy_remote_addr_and_sets_headers(client, settings):
+    settings.VISIONLINE_DEPLOYMENT_MODE = "local"
+    blocked = client.get("/healthz/", REMOTE_ADDR="10.0.0.5")
+    assert blocked.status_code == 403
+
+    settings.VISIONLINE_DEPLOYMENT_MODE = "web"
+    allowed = client.get("/readyz/", REMOTE_ADDR="10.0.0.5")
+    assert allowed.status_code in {200, 503}
+    assert allowed["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+    assert allowed["Cross-Origin-Opener-Policy"] == "same-origin"
+
+
+def test_database_url_parses_postgresql_with_tls():
+    cfg = build_database_config({"DATABASE_URL": "postgresql://vl:secret@db.neon.tech:5432/visionline"})
+    assert cfg["ENGINE"] == "django.db.backends.postgresql"
+    assert cfg["HOST"] == "db.neon.tech"
+    assert cfg["NAME"] == "visionline"
+    assert cfg["OPTIONS"]["sslmode"] == "require"
