@@ -12,6 +12,7 @@ All notable changes to **VisionLine Edge QA** are documented in this file. Prebu
 - Hardened `Dockerfile` (non-root `appuser`, Waitress WSGI server, `.dockerignore`, dynamic `${PORT:-8000}`, `VISIONLINE_DEPLOYMENT_MODE=web`) and removed default weak passwords from `docker-compose.yml`.
 - Standardized `VISIONLINE_HTTPS_ONLY=1` (`SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS preload, `Permissions-Policy`, `Cross-Origin-Opener-Policy`), added `VISIONLINE_DEPLOYMENT_MODE=web`, `VISIONLINE_ALLOWED_HOSTS` / `RENDER_EXTERNAL_HOSTNAME`, PostgreSQL `DATABASE_URL` parsing, `/readyz/`, and WhiteNoise `CompressedStaticFilesStorage`.
 - Added real image upload inspection endpoint (`POST /api/v1/inspections/upload/` with EXIF stripping and WebP previews), filtering/pagination (`?decision=`, `?q=`, `?limit=`, `?offset=`) on `/api/v1/inspections/`, idempotent `manage.py seed_demo`, skeleton shimmer CSS, Bandit SAST in CI, and optional `.github/workflows/deploy-web.yml`.
+- Wired direct PNG/JPEG file upload inspection UI directly into `station.html` and `station.js` with live decision/score/latency readout and automatic station refresh.
 
 ## v0.8.0 — 2026-12-26
 

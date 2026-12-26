@@ -412,3 +412,42 @@ node("single-form").addEventListener("submit", async (event) => {
 });
 
 poll();
+
+// Direct PNG/JPEG upload inspection via POST /api/v1/inspections/upload/.
+(() => {
+  const uploadForm = node("upload-form");
+  const uploadInput = node("upload-image");
+  const uploadPart = node("upload-part");
+  const uploadBtn = node("upload-submit");
+  const uploadStatus = node("upload-status");
+  if (!uploadForm || !uploadInput || !uploadBtn) return;
+
+  uploadForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = uploadInput.files?.[0];
+    if (!file) return;
+    uploadBtn.disabled = true;
+    if (uploadStatus) uploadStatus.textContent = "Inspecting uploaded image…";
+    try {
+      const fd = new FormData();
+      fd.append("image", file);
+      if (uploadPart?.value.trim()) fd.append("part_id", uploadPart.value.trim());
+      const resp = await fetch(api + "inspections/upload/", {
+        method: "POST",
+        headers: csrf ? {"X-CSRFToken": csrf} : {},
+        body: fd,
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `Upload failed (HTTP ${resp.status}).`);
+      if (uploadStatus) {
+        uploadStatus.textContent = `${data.part_id}: ${data.decision} (score ${number(data.score)} / ${number(data.threshold)}, ${number(data.inference_ms, 1)} ms)`;
+      }
+      uploadInput.value = "";
+      if (typeof refresh === "function") refresh();
+    } catch (err) {
+      if (uploadStatus) uploadStatus.textContent = err?.message || "Upload inspection failed.";
+    } finally {
+      uploadBtn.disabled = false;
+    }
+  });
+})();
