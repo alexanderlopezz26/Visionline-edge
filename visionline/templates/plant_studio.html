@@ -50,11 +50,42 @@
           </div>
           <div class="field"><label for="source-uri">Source path or URI</label><input id="source-uri" maxlength="260" placeholder="Default replay directory when empty"></div>
         </div>
+        <details class="advanced-box">
+          <summary>Optical, exposure, focus &amp; lighting parameters</summary>
+          <div class="form-row-4">
+            <div class="field"><label for="cam-resolution">Resolution</label><input id="cam-resolution" value="1280x960" maxlength="24"></div>
+            <div class="field"><label for="cam-exposure">Exposure (us)</label><input id="cam-exposure" type="number" min="50" max="2000000" value="4000"></div>
+            <div class="field"><label for="cam-gain">Gain (dB)</label><input id="cam-gain" type="number" step="0.5" min="0" max="48" value="0"></div>
+            <div class="field">
+              <label for="cam-focus">Focus mode</label>
+              <select id="cam-focus">
+                <option value="manual">Manual focus</option>
+                <option value="auto">Auto focus</option>
+                <option value="fixed">Fixed lens</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field"><label for="cam-lighting">Lighting profile</label><input id="cam-lighting" value="Controlled LED ring" maxlength="80"></div>
+            <div class="field"><label for="cam-lighting-pct">Lighting intensity (%)</label><input id="cam-lighting-pct" type="number" min="0" max="100" value="75"></div>
+          </div>
+        </details>
         <div class="actions">
           <button type="submit" class="button button-primary">Save plant profile</button>
+          <button type="button" id="probe-camera-btn" class="button button-secondary">Probe connection</button>
+          <button type="button" id="test-capture-btn" class="button button-secondary">Run test capture</button>
           <button type="button" id="new-plant-btn" class="button button-secondary">New plant profile</button>
         </div>
       </form>
+      <div class="commissioning-box" aria-label="Guided station commissioning checklist">
+        <div class="commissioning-head">
+          <h3 class="sub-heading">Guided station commissioning</h3>
+          <strong id="commissioning-progress">0 / 6</strong>
+        </div>
+        <progress id="commissioning-meter" value="0" max="6" aria-label="Station commissioning progress">0%</progress>
+        <ul id="commissioning-steps" class="commissioning-steps"></ul>
+        <p id="quality-check-summary" class="helper-text" role="status"></p>
+      </div>
     </section>
 
     <section class="panel" aria-labelledby="recipes-title">
@@ -188,6 +219,9 @@
             <div class="field"><label for="gate-recall">Min Recall</label><input id="gate-recall" type="number" step="0.05" min="0" max="1" value="0.50"></div>
             <div class="field"><label for="gate-fpr">Max FPR</label><input id="gate-fpr" type="number" step="0.05" min="0" max="1" value="0.15"></div>
           </div>
+          <div class="form-row-2">
+            <div class="field"><label for="gate-fnr">Max FNR (missed defects limit)</label><input id="gate-fnr" type="number" step="0.05" min="0" max="1" value="0.50"></div>
+          </div>
         </details>
         <div class="actions">
           <button type="submit" id="train-submit" class="button button-primary">Train &amp; validate model</button>
@@ -210,6 +244,23 @@
           </tbody>
         </table>
       </div>
+      <h3 class="sub-heading">Deployment &amp; approval history</h3>
+      <div class="scroll" role="region" aria-label="Model deployment history table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Chronological audit trail of model approvals, deployments, and rollbacks</caption>
+          <thead>
+            <tr>
+              <th scope="col">Action</th>
+              <th scope="col">Version</th>
+              <th scope="col">Actor</th>
+              <th scope="col">Reason</th>
+            </tr>
+          </thead>
+          <tbody id="deploy-history-tbody">
+            <tr><td colspan="4" class="empty-cell">No deployment events recorded yet</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="panel" aria-labelledby="drift-title">
@@ -225,6 +276,7 @@
         <div><dt>Auto-retraining</dt><dd>Disabled (human validation required)</dd></div>
       </dl>
       <p id="drift-reasons" class="helper-text"></p>
+      <div id="retrain-advisory" class="verification-banner" role="status">Checking retraining advisory...</div>
       <h3 class="sub-heading">Borderline samples for human review</h3>
       <div class="scroll" role="region" aria-label="Borderline samples table" tabindex="0">
         <table>

@@ -17,10 +17,11 @@
 | Module | Description |
 | --- | --- |
 | **CPU Anomaly Detection (`v1` / `v2`)** | Normal-only calibration with frozen thresholds, single-decode `float32` photometric multiscale gradient detector (`v2`) with cached ROI masks, WebP previews (`ETag` + `immutable`), and fail-closed `ERROR` handling. |
-| **Plant & Recipe Studio (`/plant/`)** | Plant/line/station/recipe hierarchy, normalized `[0..1]` visual ROI and exclusion masks, validation-gated training (`F1`/`FPR`), versioned deployment, 1-click rollback, and cached drift telemetry with SPC series. |
-| **Station HMI & Live Anomaly Heatmap** | Interactive 16×16 `<canvas>` anomaly heatmap overlay with opacity slider, native `<dialog>` inspection detail drawer, CSV/JSONL audit export, operator shortcuts (`Space`, `H`, `1`–`4`), and View Transitions. |
-| **IT/OT Controller Boundary** | Local controller simulator (`Normal ACK`, `Disconnected`, timeouts) with UUID deduplication, bounded retries, and transactional PostgreSQL 18 audit logs. |
-| **Exception Review Queue (`/review/`)** | Human disposition of `FAIL` and `ERROR` inspections preserving original machine decisions, previews, scores, and audit trail. |
+| **Multi-Condition Industrial Validation (`manage.py run_validation`)** | Reproducible 4-split (`train` / `calibration` / `validation` / `test`) program with exact SHA-256 + pixel/dHash near-duplicate leakage blocking, quantitative `v1` vs `v2` comparison, full industrial metrics (AUROC, Precision, Recall, F1, FPR, FNR, FP/FN, P50/P95, throughput, availability), and explicit separation from the MVTec AD academic benchmark (`CC BY-NC-SA 4.0`). |
+| **Plant, Camera & Commissioning Studio (`/plant/`)** | `Plant -> Area -> Line -> Station -> Equipment -> Camera` hierarchy, guided station commissioning (connection probe, test capture with sharpness/luma/contrast/clipping quality check, optical & lighting settings), extensible adapters (Replay, Static, USB UVC, RTSP, GigE Vision/GenICam) with honest hardware boundaries, normalized `[0..1]` ROIs, gated training (`F1`/`Recall`/`FPR`/`FNR`), approval & deployment audit trail, 1-click rollback, and drift retraining advisories. |
+| **Dataset & Labeling Studio (`/datasets/`)** | Versioned SKU collections with license & provenance tracking, EXIF-stripped PNG/JPEG ingestion, normalized defect regions, SHA-256 + dHash cross-split duplicate guards, reproducible ZIP export with `manifest.json`, and an operator correction queue requiring explicit engineering approval (auto-retraining strictly disabled). |
+| **Production, Quality & OT Center (`/operations/`)** | Shift performance (morning/afternoon/night), OK/NG yield, SVG defect Pareto analysis, PSI distribution-shift detection, SKU & station comparison, active model industrial metrics, **OPC 40100-1 (OPC UA for Machine Vision)** loopback test harness, **MQTT** events with offline queue/recovery, and audited dry-run commands. |
+| **Station HMI, Replays & Exception Review (`/`, `/replays/`, `/review/`)** | Live 16×16 `<canvas>` anomaly heatmap, native `<dialog>` inspection detail drawer, direct PNG/JPEG upload, CSV/JSONL export, operator shortcuts (`Space`, `H`, `1`–`6`), transactional OT simulator, and human exception queue. |
 | **Windows x64 Portable Build (ES / EN)** | Self-contained `VisionLine-Portable-Windows-x64.zip` bundling embedded CPython 3.14.11 and a native WebView2 system-tray launcher (`VisionLine.exe`). |
 
 ---
@@ -29,20 +30,23 @@
 
 ```mermaid
 flowchart LR
-    Launcher["Windows Tray Launcher\n(VisionLine.exe + WebView2)"] --> Django["Django HMI, Plant Studio\n& /api/v1/ (ES/EN)"]
+    Launcher["Windows Tray Launcher\n(VisionLine.exe + WebView2)"] --> Django["Django HMI, Plant, Datasets\n& Quality Ops (/api/v1/ ES/EN)"]
     Browser["Operator & Engineer UI"] <--> Django
     Django --> Vision["CPU Anomaly Detector\nvision.py (v1 / v2 + ROIs)"]
-    Django --> Plant["Recipe, Training & Drift\nplant_ops.py (Gate & Rollback)"]
-    Django --> Station["Station & Replay Clock\nstation.py · replays.py · runstation"]
-    Station --> PLC["Simulated OT Controller\ncontroller.py (ACK / Retry / Dedup)"]
-    Django & Station & Plant <--> PG[("PostgreSQL 18\nInspections, Models & Audit")]
+    Django --> Cameras["Camera & Quality Adapters\ncamera_adapters.py (Replay/USB/RTSP/GigE)"]
+    Django --> Datasets["Dataset Studio & Validation\ndataset_studio.py · validation_program.py"]
+    Django --> Governance["Model Governance & Analytics\nplant_ops.py · model_governance.py · quality_analytics.py"]
+    Django --> OT["OT & Industrial Protocols\ncontroller.py · industrial_io.py (OPC 40100-1 / MQTT)"]
+    Django & Governance & OT <--> PG[("PostgreSQL 18\nInspections, Datasets, Models & Audit")]
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for API contracts, [docs/architecture-map.html](docs/architecture-map.html) for the offline architecture map, [docs/industrial-platform.md](docs/industrial-platform.md) for plant features, [docs/evaluation.md](docs/evaluation.md) for full evaluation protocols, and [docs/datasets-manifest.md](docs/datasets-manifest.md) for dataset provenance.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for API contracts, [docs/architecture-map.html](docs/architecture-map.html) for the offline architecture map, [docs/industrial-platform.md](docs/industrial-platform.md) for plant features, [docs/industrial-validation.md](docs/industrial-validation.md) for the multi-condition validation program and hardware/protocol verification matrix, [docs/evaluation.md](docs/evaluation.md) for academic benchmark protocols, and [docs/datasets-manifest.md](docs/datasets-manifest.md) for dataset licensing.
 
 ---
 
-## Empirical Evaluation (MVTec AD bottle)
+## Empirical Evaluation — Academic Benchmark (MVTec AD bottle)
+
+> **Scope & License Notice:** MVTec AD is licensed under **CC BY-NC-SA 4.0** (non-commercial). The figures below strictly represent a **reproducible academic benchmark** and do not claim general industrial performance or commercial dataset eligibility. See [docs/industrial-validation.md](docs/industrial-validation.md) for the MIT-licensed multi-condition validation suite and verified hardware/protocol boundaries.
 
 Reproducible SHA-256 verified evaluation across **83 official MVTec AD bottle images** (CC BY-NC-SA 4.0; see [docs/evaluation.md](docs/evaluation.md)):
 
@@ -102,8 +106,12 @@ Run the decoupled station clock, test suite, or latency benchmark:
 | `GET` | `/api/v1/station/status/?include=inspections`, `/inputs/`, `/metrics/` | Combined station state + recent inspections, input listing, and aggregate metrics |
 | `POST` | `/api/v1/station/commands/` | Start/stop replay or change simulated controller scenario |
 | `GET`, `POST` | `/api/v1/plant/profiles/`, `/recipes/`, `/overview/` | Manage plants, stations, and recipes |
-| `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configure ROIs, run gated training, deploy, and rollback |
-| `GET` | `/api/v1/plant/drift/` | Luminance, contrast, and reject-rate drift telemetry |
+| `POST` | `/api/v1/plant/profiles/{key}/probe/`, `/test-capture/` | Camera connection probe, test capture, and optical quality verification |
+| `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configure ROIs, run gated training (`F1`/`Recall`/`FPR`/`FNR`), deploy, and rollback |
+| `GET`, `POST` | `/api/v1/plant/models/{key}/approve/`, `/deploy/`, `/models/compare/` | Approve, deploy, and compare model versions by recipe, SKU, and station |
+| `GET`, `POST` | `/api/v1/datasets/`, `/datasets/{key}/samples/`, `/export/`, `/corrections/` | Manage datasets, defect region labels, reproducible ZIP export, and approved operator corrections |
+| `GET`, `POST` | `/api/v1/industrial/status/`, `/opcua/command/`, `/mqtt/publish/` | Dry-run OPC 40100-1 (Machine Vision) and MQTT status, commands, and offline recovery |
+| `GET` | `/api/v1/operations/summary/` and `/api/v1/plant/drift/` | Production & Quality Center analytics (shifts, Pareto, distribution shift, SKU, stations, drift) |
 
 ---
 

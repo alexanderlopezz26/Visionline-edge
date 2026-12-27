@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}VisionLine Edge QA — Quality & Operations Center{% endblock %}
+{% block extra_head %}
+  <script src="{% static 'operations.js' %}" defer></script>
+{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div class="heading-copy">
+      <p class="eyebrow">Production supervision &amp; OT integration</p>
+      <h1>Quality &amp; operations center</h1>
+      <p class="page-description">Monitor shift throughput, OK/NG yield, Pareto defect distribution, station comparison, industrial metrics, and OPC 40100-1 / MQTT integration.</p>
+    </div>
+    <div class="station-state" aria-label="Distribution stability status">
+      <span class="state-mark" aria-hidden="true"></span>
+      <span class="state-copy"><span>Defect distribution</span><strong id="ops-shift-status" aria-live="polite">Loading</strong></span>
+    </div>
+  </section>
+
+  <p id="ops-notice" class="notice" role="alert" hidden></p>
+
+  <section class="kpi-strip" aria-label="Production key performance indicators">
+    <article class="kpi-card"><span>Total inspections</span><strong id="kpi-total">0</strong></article>
+    <article class="kpi-card"><span>Yield (OK rate)</span><strong id="kpi-yield">—</strong></article>
+    <article class="kpi-card"><span>Availability</span><strong id="kpi-availability">—</strong></article>
+    <article class="kpi-card"><span>Latency P50 / P95</span><strong id="kpi-latency">—</strong></article>
+    <article class="kpi-card"><span>Throughput</span><strong id="kpi-throughput">—</strong></article>
+    <article class="kpi-card"><span>Open review queue</span><strong id="kpi-review">0</strong></article>
+  </section>
+
+  <div class="plant-grid">
+    <section class="panel" aria-labelledby="pareto-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">01 Defect analytics</p><h2 id="pareto-title">Pareto defect analysis &amp; shift detector</h2></div>
+      </div>
+      <div id="dist-shift-banner" class="verification-banner" role="status">Evaluating distribution stability...</div>
+      <div id="pareto-chart" class="svg-chart-wrap" aria-label="Pareto defect chart"></div>
+      <div class="scroll" role="region" aria-label="Pareto defect table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Defect categories sorted by frequency with individual share and cumulative Pareto percentage</caption>
+          <thead>
+            <tr>
+              <th scope="col">Defect category</th>
+              <th scope="col">Count</th>
+              <th scope="col">Share</th>
+              <th scope="col">Cumulative</th>
+            </tr>
+          </thead>
+          <tbody id="pareto-tbody">
+            <tr><td colspan="4" class="empty-cell">No defects recorded in window</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="shifts-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">02 Shift performance</p><h2 id="shifts-title">Inspections by shift &amp; camera errors</h2></div>
+      </div>
+      <div class="scroll" role="region" aria-label="Inspections by shift table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Inspection volume, OK, NG, camera errors, and yield percentage grouped by production shift</caption>
+          <thead>
+            <tr>
+              <th scope="col">Shift</th>
+              <th scope="col">Runs</th>
+              <th scope="col">Passed</th>
+              <th scope="col">Rejected</th>
+              <th scope="col">Errors</th>
+              <th scope="col">Yield</th>
+            </tr>
+          </thead>
+          <tbody id="shifts-tbody">
+            <tr><td colspan="6" class="empty-cell">Loading shift metrics</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3 class="sub-heading">Camera &amp; processing errors</h3>
+      <div class="scroll" role="region" aria-label="Camera errors table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Frequency of camera and image processing error codes</caption>
+          <thead>
+            <tr>
+              <th scope="col">Error code</th>
+              <th scope="col">Count</th>
+            </tr>
+          </thead>
+          <tbody id="errors-tbody">
+            <tr><td colspan="2" class="empty-cell">No processing errors recorded</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="plant-grid">
+    <section class="panel" aria-labelledby="sku-perf-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">03 SKU comparison</p><h2 id="sku-perf-title">Performance by SKU</h2></div>
+      </div>
+      <div class="scroll" role="region" aria-label="Performance by SKU table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Yield, OK/NG volume, and P95 latency grouped by product SKU</caption>
+          <thead>
+            <tr>
+              <th scope="col">SKU</th>
+              <th scope="col">Recipe</th>
+              <th scope="col">Pass / Reject</th>
+              <th scope="col">Yield</th>
+              <th scope="col">Latency P95</th>
+            </tr>
+          </thead>
+          <tbody id="sku-tbody">
+            <tr><td colspan="5" class="empty-cell">No inspections grouped by SKU yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="station-cmp-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">04 Multi-station</p><h2 id="station-cmp-title">Station comparison</h2></div>
+      </div>
+      <div class="scroll" role="region" aria-label="Station comparison table" tabindex="0">
+        <table>
+          <caption class="visually-hidden">Availability, yield, volume, and P95 latency across configured inspection stations</caption>
+          <thead>
+            <tr>
+              <th scope="col">Station</th>
+              <th scope="col">Inspections</th>
+              <th scope="col">Yield</th>
+              <th scope="col">Availability</th>
+              <th scope="col">Latency P95</th>
+            </tr>
+          </thead>
+          <tbody id="stations-tbody">
+            <tr><td colspan="5" class="empty-cell">No station metrics yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="ind-metrics-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">05 Industrial metrics</p><h2 id="ind-metrics-title">Active models &amp; risk-calibrated metrics</h2></div>
+      <p class="section-hint">Tracks AUROC alongside Recall, Precision, FPR, FNR, false rejects, and missed defects.</p>
+    </div>
+    <div class="scroll" role="region" aria-label="Active models industrial metrics table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Industrial evaluation metrics per active recipe model including AUROC, recall, precision, FPR, FNR, and P95 latency</caption>
+        <thead>
+          <tr>
+            <th scope="col">SKU / Recipe</th>
+            <th scope="col">Model</th>
+            <th scope="col">AUROC score</th>
+            <th scope="col">Recall &amp; precision</th>
+            <th scope="col">FPR &amp; FNR rates</th>
+            <th scope="col">False rej / acc</th>
+            <th scope="col">P95 latency</th>
+          </tr>
+        </thead>
+        <tbody id="active-models-tbody">
+          <tr><td colspan="7" class="empty-cell">Loading active models</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="ot-integration-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">06 Industrial protocols</p><h2 id="ot-integration-title">OPC 40100-1 (Machine Vision) &amp; MQTT</h2></div>
+      <p class="section-hint">Dry-run enabled by default. Vision outputs never replace machine safety circuits.</p>
+    </div>
+    <div id="safety-notice-banner" class="verification-banner" role="status">Loading industrial safety notice...</div>
+    <div class="plant-grid">
+      <div>
+        <h3 class="sub-heading">OPC 40100-1 test client (loopback harness)</h3>
+        <dl class="detail-list">
+          <div><dt>Vision state machine</dt><dd id="opcua-state">—</dd></div>
+          <div><dt>Prepared recipe</dt><dd id="opcua-recipe">—</dd></div>
+          <div><dt>Queued offline events</dt><dd id="opcua-queued">0</dd></div>
+        </dl>
+        <div class="actions">
+          <button type="button" id="opcua-job-btn" class="button button-primary button-small">Run StartSingleJob</button>
+          <button type="button" id="opcua-disconnect-btn" class="button button-secondary button-small">Simulate disconnect</button>
+          <button type="button" id="opcua-reconnect-btn" class="button button-secondary button-small">Reconnect &amp; recover</button>
+        </div>
+      </div>
+      <div>
+        <h3 class="sub-heading">MQTT events &amp; telemetry</h3>
+        <dl class="detail-list">
+          <div><dt>Broker status</dt><dd id="mqtt-state">—</dd></div>
+          <div><dt>Topic schema</dt><dd id="mqtt-topic">—</dd></div>
+          <div><dt>Queued offline messages</dt><dd id="mqtt-queued">0</dd></div>
+        </dl>
+        <div class="actions">
+          <button type="button" id="mqtt-pub-btn" class="button button-primary button-small">Publish heartbeat</button>
+          <button type="button" id="mqtt-toggle-btn" class="button button-secondary button-small">Toggle disconnect</button>
+        </div>
+      </div>
+    </div>
+    <h3 class="sub-heading">Industrial command &amp; ACK audit trail</h3>
+    <div class="scroll" role="region" aria-label="Industrial command audit table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Audited industrial commands across OPC 40100-1, MQTT, and OT simulator with dry-run flag and ACK identifiers</caption>
+        <thead>
+          <tr>
+            <th scope="col">Protocol</th>
+            <th scope="col">Action</th>
+            <th scope="col">Mode</th>
+            <th scope="col">Status</th>
+            <th scope="col">ACK ID</th>
+          </tr>
+        </thead>
+        <tbody id="industrial-audit-tbody">
+          <tr><td colspan="5" class="empty-cell">No industrial protocol commands logged yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

@@ -59,6 +59,7 @@ class PlantProfile(models.Model):
     )
     source_uri = models.CharField(max_length=260, blank=True)
     camera_params = models.JSONField(default=dict)
+    commissioning_state = models.JSONField(default=dict)
     is_active = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -105,6 +106,7 @@ class ModelVersion(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         VALIDATED = "validated", "Validated"
+        APPROVED = "approved", "Approved"
         DEPLOYED = "deployed", "Deployed"
         ARCHIVED = "archived", "Archived"
         REJECTED = "rejected", "Rejected"
@@ -123,11 +125,41 @@ class ModelVersion(models.Model):
     validation_passed = models.BooleanField(default=False)
     validation_gate = models.JSONField(default=dict)
     status = models.CharField(max_length=16, choices=Status, default=Status.DRAFT, db_index=True)
+    approved_by = models.CharField(max_length=60, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approval_note = models.CharField(max_length=300, blank=True)
     parent_version = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="derived_versions"
     )
     created_at = models.DateTimeField(auto_now_add=True)
     deployed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+
+class ModelDeploymentEvent(models.Model):
+    class Action(models.TextChoices):
+        APPROVED = "approved", "Approved"
+        DEPLOYED = "deployed", "Deployed"
+        ROLLED_BACK = "rolled_back", "Rolled back"
+        REJECTED = "rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipe = models.ForeignKey(
+        InspectionRecipe, on_delete=models.CASCADE, related_name="deployment_events"
+    )
+    model_version = models.ForeignKey(
+        ModelVersion, on_delete=models.CASCADE, related_name="deployment_events"
+    )
+    previous_version = models.ForeignKey(
+        ModelVersion, null=True, blank=True, on_delete=models.SET_NULL, related_name="superseded_events"
+    )
+    action = models.CharField(max_length=20, choices=Action)
+    actor = models.CharField(max_length=60, default="system")
+    reason = models.CharField(max_length=300, blank=True)
+    station_name = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ("-created_at", "-id")
@@ -201,3 +233,122 @@ class Delivery(models.Model):
     acknowledged_at = models.DateTimeField(null=True)
     error = models.CharField(max_length=32, blank=True)
     events = models.JSONField(default=list)
+
+
+class DatasetCollection(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100)
+    product_code = models.CharField(max_length=64, db_index=True)
+    version_tag = models.CharField(max_length=48, default="v1.0")
+    license_name = models.CharField(max_length=80, default="Internal / Authorized Plant Data")
+    commercial_allowed = models.BooleanField(default=True)
+    categories = models.JSONField(default=list)
+    provenance = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at", "name")
+
+
+class DatasetSample(models.Model):
+    class Split(models.TextChoices):
+        TRAIN = "train", "Train"
+        CALIBRATION = "calibration", "Calibration"
+        VALIDATION = "validation", "Validation"
+        TEST = "test", "Test"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    collection = models.ForeignKey(
+        DatasetCollection, on_delete=models.CASCADE, related_name="samples"
+    )
+    filename = models.CharField(max_length=160)
+    split = models.CharField(max_length=16, choices=Split, default=Split.TRAIN, db_index=True)
+    label = models.CharField(max_length=64, default="good", db_index=True)
+    is_anomalous = models.BooleanField(default=False)
+    regions = models.JSONField(default=list)
+    capture_conditions = models.JSONField(default=dict)
+    image_sha256 = models.CharField(max_length=64, db_index=True)
+    perceptual_hash = models.CharField(max_length=16, blank=True, db_index=True)
+    duplicate_of = models.CharField(max_length=64, blank=True)
+    storage_path = models.CharField(max_length=260)
+    source_origin = models.CharField(max_length=120, default="manual_upload")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=["collection", "split", "label"], name="dataset_sample_split_idx"),
+        ]
+
+
+class OperatorCorrection(models.Model):
+    class ApprovalStatus(models.TextChoices):
+        PENDING = "pending", "Pending engineering approval"
+        APPROVED = "approved", "Approved for dataset"
+        REJECTED = "rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    inspection = models.ForeignKey(
+        Inspection, on_delete=models.CASCADE, related_name="corrections"
+    )
+    operator_name = models.CharField(max_length=60)
+    machine_decision = models.CharField(max_length=8)
+    corrected_label = models.CharField(max_length=64)
+    is_anomalous = models.BooleanField(default=True)
+    regions = models.JSONField(default=list)
+    rationale = models.CharField(max_length=500)
+    approval_status = models.CharField(
+        max_length=24, choices=ApprovalStatus, default=ApprovalStatus.PENDING, db_index=True
+    )
+    reviewed_by = models.CharField(max_length=60, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=300, blank=True)
+    promoted_sample = models.ForeignKey(
+        DatasetSample, null=True, blank=True, on_delete=models.SET_NULL, related_name="source_corrections"
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+
+class IndustrialCommandAudit(models.Model):
+    class Protocol(models.TextChoices):
+        OT_SIMULATOR = "ot_simulator", "OT Simulator"
+        OPCUA = "opcua_40100_1", "OPC UA (OPC 40100-1)"
+        MQTT = "mqtt", "MQTT Telemetry"
+        PLC_ADAPTER = "plc_adapter", "Physical Controller Adapter"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACKNOWLEDGED = "acknowledged", "Acknowledged"
+        QUEUED_OFFLINE = "queued_offline", "Queued offline"
+        RECOVERED = "recovered", "Recovered"
+        FAILED = "failed", "Failed"
+        REJECTED = "rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    protocol = models.CharField(max_length=24, choices=Protocol, db_index=True)
+    direction = models.CharField(max_length=12, default="outbound")
+    action = models.CharField(max_length=64)
+    correlation_id = models.CharField(max_length=64, db_index=True)
+    recipe = models.ForeignKey(
+        InspectionRecipe, null=True, blank=True, on_delete=models.SET_NULL, related_name="industrial_commands"
+    )
+    inspection = models.ForeignKey(
+        Inspection, null=True, blank=True, on_delete=models.SET_NULL, related_name="industrial_commands"
+    )
+    dry_run = models.BooleanField(default=True)
+    status = models.CharField(max_length=20, choices=Status, default=Status.ACKNOWLEDGED, db_index=True)
+    ack_id = models.CharField(max_length=64, blank=True)
+    payload = models.JSONField(default=dict)
+    response = models.JSONField(default=dict)
+    error = models.CharField(max_length=160, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=["protocol", "status", "-created_at"], name="ind_cmd_proto_status_idx"),
+        ]

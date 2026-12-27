@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}VisionLine Edge QA — Dataset Studio{% endblock %}
+{% block extra_head %}
+  <script src="{% static 'datasets.js' %}" defer></script>
+{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div class="heading-copy">
+      <p class="eyebrow">Data preparation &amp; human governance</p>
+      <h1>Dataset &amp; labeling studio</h1>
+      <p class="page-description">Curate authorized image collections, label defect regions, prevent cross-split duplicates, export reproducible bundles, and review operator corrections before retraining.</p>
+    </div>
+    <div class="station-state" aria-label="Active dataset collection">
+      <span class="state-mark" aria-hidden="true"></span>
+      <span class="state-copy"><span>Active dataset</span><strong id="active-dataset-badge" aria-live="polite">Loading</strong></span>
+    </div>
+  </section>
+
+  <p id="dataset-notice" class="notice" role="alert" hidden></p>
+
+  <div class="plant-grid">
+    <section class="panel" aria-labelledby="collections-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">01 Collections &amp; versions</p><h2 id="collections-title">Authorized dataset collections</h2></div>
+        <a id="export-dataset-btn" class="button button-secondary button-small" href="#" download>Export reproducible ZIP</a>
+      </div>
+      <div class="field">
+        <label for="collection-select">Selected collection</label>
+        <select id="collection-select"></select>
+      </div>
+      <dl class="detail-list" id="collection-meta">
+        <div><dt>Product SKU</dt><dd id="col-sku">—</dd></div>
+        <div><dt>Version</dt><dd id="col-version">—</dd></div>
+        <div><dt>License</dt><dd id="col-license">—</dd></div>
+        <div><dt>Split breakdown</dt><dd id="col-splits">—</dd></div>
+        <div><dt>Duplicate alerts</dt><dd id="col-dups">0</dd></div>
+      </dl>
+      <details class="advanced-box">
+        <summary>Create new dataset collection</summary>
+        <form id="collection-form" class="plant-form">
+          <div class="form-row-2">
+            <div class="field"><label for="new-col-name">Collection name</label><input id="new-col-name" required maxlength="100" placeholder="e.g. Aluminum Housing Lot A"></div>
+            <div class="field"><label for="new-col-sku">Product SKU</label><input id="new-col-sku" required maxlength="64" placeholder="e.g. ALU-HSG-100"></div>
+          </div>
+          <div class="form-row-2">
+            <div class="field"><label for="new-col-version">Version tag</label><input id="new-col-version" value="v1.0" maxlength="48"></div>
+            <div class="field"><label for="new-col-license">License</label><input id="new-col-license" value="Internal / Authorized Plant Data" maxlength="80"></div>
+          </div>
+          <div class="field">
+            <label for="new-col-categories">Defect categories (comma separated)</label>
+            <input id="new-col-categories" value="good, scratch, stain, chip, missing_feature, unknown_product" maxlength="200">
+          </div>
+          <div class="actions">
+            <button type="submit" class="button button-primary">Create collection</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="ingest-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">02 Import &amp; label</p><h2 id="ingest-title">Import image &amp; record provenance</h2></div>
+      </div>
+      <form id="sample-upload-form" class="plant-form" enctype="multipart/form-data">
+        <div class="field">
+          <label for="sample-file">PNG / JPEG image (EXIF stripped, SHA-256 + dHash checked)</label>
+          <input id="sample-file" name="image" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="sample-split">Dataset split</label>
+            <select id="sample-split" name="split">
+              <option value="train">Train (normal only)</option>
+              <option value="calibration">Calibration (normal only)</option>
+              <option value="validation">Validation</option>
+              <option value="test">Test</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sample-label">Classification label</label>
+            <input id="sample-label" name="label" value="good" required maxlength="48" placeholder="good or defect category">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label for="sample-lighting">Lighting condition</label><input id="sample-lighting" value="nominal_led" maxlength="60"></div>
+          <div class="field"><label for="sample-camera">Camera profile</label><input id="sample-camera" value="station_01_cam" maxlength="60"></div>
+        </div>
+        <details class="advanced-box">
+          <summary>Optional defect region (normalized 0.0 to 1.0)</summary>
+          <div class="form-row-4">
+            <div class="field"><label for="reg-x">Region X</label><input id="reg-x" type="number" step="0.01" min="0" max="0.99"></div>
+            <div class="field"><label for="reg-y">Region Y</label><input id="reg-y" type="number" step="0.01" min="0" max="0.99"></div>
+            <div class="field"><label for="reg-w">Region W</label><input id="reg-w" type="number" step="0.01" min="0.01" max="1"></div>
+            <div class="field"><label for="reg-h">Region H</label><input id="reg-h" type="number" step="0.01" min="0.01" max="1"></div>
+          </div>
+        </details>
+        <div class="actions">
+          <button type="submit" id="sample-upload-btn" class="button button-primary">Import &amp; verify sample</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="samples-table-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">03 Labeled inventory</p><h2 id="samples-table-title">Dataset samples &amp; duplicate audit</h2></div>
+    </div>
+    <div class="scroll" role="region" aria-label="Dataset samples table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Labeled dataset samples with split, class, defect regions, SHA-256 fingerprint, and duplicate status</caption>
+        <thead>
+          <tr>
+            <th scope="col">File</th>
+            <th scope="col">Split</th>
+            <th scope="col">Label</th>
+            <th scope="col">Regions</th>
+            <th scope="col">Fingerprints</th>
+            <th scope="col">Duplicate check</th>
+          </tr>
+        </thead>
+        <tbody id="samples-tbody">
+          <tr><td colspan="6" class="empty-cell">No samples imported yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="corrections-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">04 Human feedback governance</p><h2 id="corrections-title">Operator corrections &amp; approval queue</h2></div>
+      <p class="section-hint">Corrections become reviewable evidence only; automatic retraining is strictly disabled.</p>
+    </div>
+    <form id="correction-form" class="plant-form">
+      <div class="form-row-4">
+        <div class="field">
+          <label for="corr-inspection">Recent inspection</label>
+          <select id="corr-inspection" required></select>
+        </div>
+        <div class="field"><label for="corr-operator">Operator</label><input id="corr-operator" required maxlength="60" placeholder="e.g. OP-12"></div>
+        <div class="field"><label for="corr-label">Corrected label</label><input id="corr-label" required maxlength="48" placeholder="good or scratch"></div>
+        <div class="field"><label for="corr-rationale">Evidence rationale</label><input id="corr-rationale" required maxlength="300" placeholder="Verified under microscope"></div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="button button-secondary">Submit operator correction</button>
+      </div>
+    </form>
+    <div class="scroll" role="region" aria-label="Operator corrections approval table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Operator classification corrections awaiting engineering approval before dataset promotion</caption>
+        <thead>
+          <tr>
+            <th scope="col">Part</th>
+            <th scope="col">Machine vs Operator</th>
+            <th scope="col">Rationale</th>
+            <th scope="col">Status</th>
+            <th scope="col">Governance action</th>
+          </tr>
+        </thead>
+        <tbody id="corrections-tbody">
+          <tr><td colspan="5" class="empty-cell">No operator corrections submitted yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

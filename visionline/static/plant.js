@@ -50,9 +50,75 @@ function renderPlantForm(plant) {
   byId("source-type").value = plant.source_type;
   byId("source-uri").value = plant.source_uri || "";
 
+  const cp = plant.camera_params || {};
+  if (byId("cam-resolution")) byId("cam-resolution").value = cp.resolution || "1280x960";
+  if (byId("cam-exposure")) byId("cam-exposure").value = cp.exposure_us ?? 4000;
+  if (byId("cam-gain")) byId("cam-gain").value = cp.gain_db ?? 0;
+  if (byId("cam-focus")) byId("cam-focus").value = cp.focus_mode || "manual";
+  if (byId("cam-lighting")) byId("cam-lighting").value = cp.lighting_mode || cp.lighting || "Controlled LED ring";
+  if (byId("cam-lighting-pct")) byId("cam-lighting-pct").value = cp.lighting_intensity_pct ?? 75;
+
   const ver = byId("source-verification");
   ver.textContent = plant.verification?.message || "Source not verified";
   ver.dataset.verified = plant.verification?.verified ? "true" : "false";
+}
+
+function renderCommissioning(commissioning) {
+  if (!commissioning) return;
+  const prog = byId("commissioning-progress");
+  const meter = byId("commissioning-meter");
+  const list = byId("commissioning-steps");
+  const qual = byId("quality-check-summary");
+  if (prog) prog.textContent = `${commissioning.completed_steps} / ${commissioning.total_steps}`;
+  if (meter) {
+    meter.max = commissioning.total_steps || 6;
+    meter.value = commissioning.completed_steps || 0;
+  }
+  if (list) {
+    list.replaceChildren(...(commissioning.steps || []).map((step) => {
+      const li = document.createElement("li");
+      li.className = "commissioning-step";
+      li.dataset.done = step.completed ? "true" : "false";
+      const badge = document.createElement("span");
+      badge.className = "step-badge";
+      badge.textContent = step.completed ? "OK" : "TODO";
+      const text = document.createElement("span");
+      text.textContent = `${step.title}: ${step.detail}`;
+      li.append(badge, text);
+      return li;
+    }));
+  }
+  if (qual) {
+    const q = commissioning.last_quality;
+    qual.textContent = q
+      ? `Last quality check: ${String(q.status).toUpperCase()} (resolution ${q.resolution?.[0]}x${q.resolution?.[1]}, sharpness ${q.sharpness_score}, luma ${q.mean_luma}, contrast ${q.std_luma}). ${(q.issues || []).join(" ")}`
+      : "No test capture executed yet.";
+  }
+}
+
+function renderDeploymentHistory(history) {
+  const tbody = byId("deploy-history-tbody");
+  if (!tbody) return;
+  if (!history || !history.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No deployment events recorded yet</td></tr>';
+    return;
+  }
+  tbody.replaceChildren(...history.map((ev) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = ev.action;
+    tr.insertCell().textContent = ev.version_tag;
+    tr.insertCell().textContent = ev.actor;
+    tr.insertCell().textContent = ev.reason || "—";
+    return tr;
+  }));
+}
+
+function renderRetrainAdvisory(advisory) {
+  const el = byId("retrain-advisory");
+  if (!el || !advisory) return;
+  const evText = (advisory.evidence || []).join(" ");
+  el.textContent = `${advisory.summary}${evText ? " " + evText : ""}`;
+  el.dataset.verified = advisory.recommended ? "false" : "true";
 }
 
 function renderRecipes(recipes) {
@@ -106,9 +172,18 @@ function renderModels(models) {
     tr.insertCell().textContent = `${fmt(met.f1)} / ${fmt(met.recall)} / ${fmt(met.fpr)}`;
     tr.insertCell().textContent = m.status;
     const actCell = tr.insertCell();
+    actCell.className = "table-actions";
     if (m.status === "deployed") {
       actCell.textContent = "Active";
     } else {
+      if (m.validation_passed && m.status !== "approved") {
+        const appBtn = document.createElement("button");
+        appBtn.type = "button";
+        appBtn.className = "button button-small button-secondary";
+        appBtn.textContent = "Approve";
+        appBtn.addEventListener("click", () => handleApproveModel(m.id));
+        actCell.appendChild(appBtn);
+      }
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "button button-small button-primary";
@@ -236,9 +311,12 @@ async function loadOverview() {
     const recipe = activeRecipe();
     byId("active-recipe-badge").textContent = recipe ? `${recipe.name} (${recipe.product_code})` : "None";
     renderPlantForm(plant);
+    renderCommissioning(overviewState.commissioning);
     renderRecipes(overviewState.recipes);
     renderModels(overviewState.models);
+    renderDeploymentHistory(overviewState.deployment_history);
     renderDrift(overviewState.drift);
+    renderRetrainAdvisory(overviewState.retraining_recommendation);
     currentZones = (recipe?.zones || []).map((z) => ({ ...z }));
     renderZonesList();
 
@@ -283,6 +361,19 @@ async function handleDeployModel(id) {
   }
 }
 
+async function handleApproveModel(id) {
+  try {
+    await apiCall(`/api/v1/plant/models/${id}/approve/`, {
+      approver: "QA-Engineer",
+      note: "Approved in Plant Studio after validation gate inspection.",
+    });
+    showNotice("Model version approved for deployment.");
+    await loadOverview();
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+
 function initEvents() {
   byId("new-plant-btn").addEventListener("click", () => {
     byId("plant-id").value = "";
@@ -308,9 +399,46 @@ function initEvents() {
         camera_name: byId("camera-name").value,
         source_type: byId("source-type").value,
         source_uri: byId("source-uri").value,
+        camera_params: {
+          resolution: byId("cam-resolution")?.value || "1280x960",
+          exposure_us: Number(byId("cam-exposure")?.value || 4000),
+          gain_db: Number(byId("cam-gain")?.value || 0),
+          focus_mode: byId("cam-focus")?.value || "manual",
+          lighting_mode: byId("cam-lighting")?.value || "Controlled LED ring",
+          lighting_intensity_pct: Number(byId("cam-lighting-pct")?.value || 75),
+        },
       });
       showNotice("Plant profile saved.");
       await loadOverview();
+    } catch (err) {
+      showNotice(err.message, true);
+    }
+  });
+
+  byId("probe-camera-btn")?.addEventListener("click", async () => {
+    const plant = activePlant();
+    if (!plant) return;
+    try {
+      const res = await apiCall(`/api/v1/plant/profiles/${plant.id}/probe/`, {});
+      renderCommissioning(res.commissioning);
+      showNotice(res.probe?.message || "Connection probe completed.", !res.probe?.verified);
+    } catch (err) {
+      showNotice(err.message, true);
+    }
+  });
+
+  byId("test-capture-btn")?.addEventListener("click", async () => {
+    const plant = activePlant();
+    if (!plant) return;
+    try {
+      const res = await apiCall(`/api/v1/plant/profiles/${plant.id}/test-capture/`, {});
+      renderCommissioning(res.commissioning);
+      const q = res.capture?.quality;
+      showNotice(
+        q
+          ? `Test capture verified (${q.status.toUpperCase()}, sharpness ${q.sharpness_score}, luma ${q.mean_luma}).`
+          : "Test capture completed."
+      );
     } catch (err) {
       showNotice(err.message, true);
     }
@@ -382,6 +510,7 @@ function initEvents() {
         min_f1: parseFloat(byId("gate-f1").value),
         min_recall: parseFloat(byId("gate-recall").value),
         max_fpr: parseFloat(byId("gate-fpr").value),
+        max_fnr: parseFloat(byId("gate-fnr")?.value ?? "0.50"),
       });
       if (mv.validation_passed) {
         showNotice(`Model ${mv.version_tag} passed validation gate and is ready to deploy.`);
