@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
-from . import plant_ops, station
+from . import camera_adapters, model_governance, plant_ops, station
 from .models import InspectionRecipe, ModelVersion, PlantProfile
 from .vision import PROTOCOL_V2, decode, image_bytes, normalize_zones
 
@@ -50,6 +50,7 @@ def _serialize_plant(plant: PlantProfile) -> dict:
         "source_type_label": plant.get_source_type_display(),
         "source_uri": plant.source_uri,
         "camera_params": plant.camera_params,
+        "commissioning_state": plant.commissioning_state,
         "is_active": plant.is_active,
         "verification": plant_ops.source_verification_status(plant),
     }
@@ -68,6 +69,9 @@ def _serialize_model(mv: ModelVersion) -> dict:
         "validation_passed": mv.validation_passed,
         "validation_gate": mv.validation_gate,
         "status": mv.status,
+        "approved_by": mv.approved_by,
+        "approved_at": mv.approved_at,
+        "approval_note": mv.approval_note,
         "created_at": mv.created_at,
         "deployed_at": mv.deployed_at,
     }
@@ -119,6 +123,9 @@ def overview(request):
     recipes_qs = list(InspectionRecipe.objects.select_related("plant").all())
     models_qs = list(ModelVersion.objects.filter(recipe=active_recipe).order_by("-created_at")[:25])
     drift = plant_ops.compute_drift_summary(active_recipe, window=50)
+    commissioning = camera_adapters.build_commissioning_checklist(plant, recipe=active_recipe)
+    governance = model_governance.compare_models(recipe_id=active_recipe.id, limit=25)
+    retraining = model_governance.evaluate_retraining_recommendation(active_recipe)
     return JsonResponse({
         "active_plant_id": str(plant.id),
         "active_recipe_id": str(active_recipe.id),
@@ -126,6 +133,9 @@ def overview(request):
         "recipes": [_serialize_recipe(r) for r in recipes_qs],
         "models": [_serialize_model(m) for m in models_qs],
         "drift": drift,
+        "commissioning": commissioning,
+        "deployment_history": governance["deployment_history"],
+        "retraining_recommendation": retraining,
         "reference_image_url": "/api/v1/plant/reference-image/",
     })
 
@@ -143,9 +153,13 @@ def profiles(request):
         if source_type == PlantProfile.SourceType.DIRECTORY_REPLAY and source_uri:
             plant_ops.resolve_safe_path(source_uri, must_exist=True, expect_dir=True)
 
-        camera_params = data.get("camera_params") or {}
-        if not isinstance(camera_params, dict):
-            raise ValueError("camera_params must be a JSON object")
+        camera_params = data.get("camera_params")
+        if camera_params is not None:
+            if not isinstance(camera_params, dict):
+                raise ValueError("camera_params must be a JSON object")
+            camera_params = camera_adapters.normalize_camera_params(camera_params)
+        else:
+            camera_params = {}
 
         fields = {
             "plant_name": _clean_text(data.get("plant_name"), "plant_name", max_len=80),
@@ -283,7 +297,8 @@ def recipe_train(request, key):
         min_f1 = float(data.get("min_f1", 0.60))
         min_recall = float(data.get("min_recall", 0.50))
         max_fpr = float(data.get("max_fpr", 0.15))
-        for field_name, val in (("min_f1", min_f1), ("min_recall", min_recall), ("max_fpr", max_fpr)):
+        max_fnr = float(data.get("max_fnr", 1.0))
+        for field_name, val in (("min_f1", min_f1), ("min_recall", min_recall), ("max_fpr", max_fpr), ("max_fnr", max_fnr)):
             if not math.isfinite(val) or not 0.0 <= val <= 1.0:
                 raise ValueError(f"{field_name} must be a finite number between 0.0 and 1.0")
         mv = plant_ops.train_and_validate_model(
@@ -294,6 +309,7 @@ def recipe_train(request, key):
             min_f1=min_f1,
             min_recall=min_recall,
             max_fpr=max_fpr,
+            max_fnr=max_fnr,
         )
         return JsonResponse(_serialize_model(mv), status=201)
     except (ValueError, TypeError, UnicodeError) as exc:

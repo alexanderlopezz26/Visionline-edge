@@ -1,10 +1,12 @@
 from django.urls import path
 
-from . import plant_views, remote_auth_views, replays, reviews, views
+from . import plant_views, platform_views, remote_auth_views, replays, reviews, views
 
 urlpatterns = [
     path("", views.dashboard),
     path("plant/", plant_views.studio, name="plant-studio"),
+    path("datasets/", platform_views.dataset_studio_page, name="dataset-studio"),
+    path("operations/", platform_views.operations_center_page, name="operations-center"),
     path("healthz/", remote_auth_views.healthz, name="healthz"),
     path("readyz/", remote_auth_views.healthz, name="readyz"),
     path("api/v1/ui-preferences/", remote_auth_views.ui_preferences, name="api-ui-preferences"),
@@ -25,13 +27,29 @@ urlpatterns = [
     path("api/v1/metrics/", views.metrics),
     path("api/v1/plant/overview/", plant_views.overview, name="api-plant-overview"),
     path("api/v1/plant/profiles/", plant_views.profiles, name="api-plant-profiles"),
+    path("api/v1/plant/profiles/<uuid:key>/probe/", platform_views.plant_camera_probe, name="api-plant-probe"),
+    path("api/v1/plant/profiles/<uuid:key>/test-capture/", platform_views.plant_camera_test_capture, name="api-plant-test-capture"),
     path("api/v1/plant/recipes/", plant_views.recipes, name="api-plant-recipes"),
     path("api/v1/plant/recipes/<uuid:key>/activate/", plant_views.recipe_activate, name="api-recipe-activate"),
     path("api/v1/plant/recipes/<uuid:key>/duplicate/", plant_views.recipe_duplicate, name="api-recipe-duplicate"),
     path("api/v1/plant/recipes/<uuid:key>/zones/", plant_views.recipe_zones, name="api-recipe-zones"),
     path("api/v1/plant/recipes/<uuid:key>/train/", plant_views.recipe_train, name="api-recipe-train"),
+    path("api/v1/plant/models/<uuid:key>/approve/", platform_views.model_approve, name="api-model-approve"),
     path("api/v1/plant/models/<uuid:key>/deploy/", plant_views.model_deploy, name="api-model-deploy"),
+    path("api/v1/plant/models/compare/", platform_views.models_compare, name="api-models-compare"),
     path("api/v1/plant/recipes/<uuid:key>/rollback/", plant_views.recipe_rollback, name="api-recipe-rollback"),
     path("api/v1/plant/reference-image/", plant_views.reference_image, name="api-plant-reference-image"),
     path("api/v1/plant/drift/", plant_views.drift_report, name="api-plant-drift"),
+    path("api/v1/datasets/overview/", platform_views.datasets_overview, name="api-datasets-overview"),
+    path("api/v1/datasets/", platform_views.dataset_create, name="api-datasets-create"),
+    path("api/v1/datasets/<uuid:key>/samples/", platform_views.dataset_upload_sample, name="api-datasets-upload"),
+    path("api/v1/datasets/samples/<uuid:key>/annotate/", platform_views.dataset_sample_annotate, name="api-datasets-annotate"),
+    path("api/v1/datasets/samples/<uuid:key>/image/", platform_views.dataset_sample_image, name="api-datasets-sample-image"),
+    path("api/v1/datasets/<uuid:key>/export/", platform_views.dataset_export, name="api-datasets-export"),
+    path("api/v1/corrections/", platform_views.correction_create, name="api-corrections-create"),
+    path("api/v1/corrections/<uuid:key>/review/", platform_views.correction_review, name="api-corrections-review"),
+    path("api/v1/industrial/status/", platform_views.industrial_status, name="api-industrial-status"),
+    path("api/v1/industrial/opcua/command/", platform_views.industrial_opcua_command, name="api-industrial-opcua"),
+    path("api/v1/industrial/mqtt/publish/", platform_views.industrial_mqtt_publish, name="api-industrial-mqtt"),
+    path("api/v1/operations/summary/", platform_views.operations_summary, name="api-operations-summary"),
 ]

@@ -96,7 +96,10 @@ button, select, input, textarea { accent-color: var(--accent); }
   align-self: stretch;
   gap: 4px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.primary-nav::-webkit-scrollbar { display: none; }
 .nav-link {
   position: relative;
   display: inline-flex;
@@ -1705,4 +1708,111 @@ html[data-theme="dark"] .lang-pill select {
 @media (max-width: 390px) {
   .delivery-detail { justify-content: flex-start; }
   .brand-copy small { display: none; }
+}
+
+/* ==========================================================================
+   Industrial Vision Platform: KPI Strip, Guided Commissioning, Pareto SVG
+   ========================================================================== */
+
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: var(--danger);
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.kpi-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.kpi-card span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.kpi-card strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.commissioning-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  display: grid;
+  gap: 10px;
+}
+.commissioning-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.commissioning-head .sub-heading {
+  margin: 0;
+}
+.commissioning-box progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.commissioning-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.commissioning-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.commissioning-step[data-done="true"] {
+  color: var(--ink);
+}
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--warning-soft);
+  color: var(--warning);
+  flex: 0 0 auto;
+}
+.commissioning-step[data-done="true"] .step-badge {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.svg-chart-wrap {
+  margin: 12px 0;
+  overflow: hidden;
+}
+.pareto-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 170px;
 }

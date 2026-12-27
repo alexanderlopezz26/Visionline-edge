@@ -350,7 +350,7 @@ document.addEventListener("keydown", (event) => {
     enqueue(station.state === "running" ? "stop" : "start").then(schedulePoll);
   } else if (event.key === "h" || event.key === "H") {
     heatmapToggle?.click();
-  } else if (event.key >= "1" && event.key <= "4") {
+  } else if (event.key >= "1" && event.key <= "6") {
     const links = document.querySelectorAll(".primary-nav .nav-link");
     const target = links[Number(event.key) - 1];
     if (target) target.click();

@@ -2,6 +2,17 @@
 
 All notable changes to **VisionLine Edge QA** are documented in this file. Prebuilt Windows x64 portable archives are published under [GitHub Releases](https://github.com/alexanderlopezz26/Visionline-edge/releases).
 
+## v0.9.0 — 2026-12-26
+
+### Added
+- **Multi-Condition Industrial Validation Program (`visionline/validation_program.py`, `manage.py run_validation`)**: 4-split (`train`/`calibration`/`validation`/`test`) validation runner with exact SHA-256 and near-duplicate MAE/dHash cross-split leakage guards, MIT-licensed multi-SKU suite (`ALU-HSG-100`, `CER-TILE-200`, `CAP-POLY-300`), quantitative `v1` vs `v2` comparison, full industrial metrics (AUROC, AP, Precision, Recall, F1, FPR, FNR, FP/FN, P50/P95 latency, throughput, availability, per-condition breakdown), risk-profile thresholds, and explicit separation from the non-commercial MVTec AD academic benchmark (`CC BY-NC-SA 4.0`).
+- **Extensible Camera Adapters & Guided Station Commissioning (`visionline/camera_adapters.py`, `/plant/`)**: `DirectoryReplayAdapter`, `StaticImageAdapter`, `UsbCameraAdapter`, `RtspStreamAdapter`, and `GigEVisionAdapter` with honest hardware commissioning boundaries, optical/exposure/gain/focus/lighting parameters, image quality diagnostics (`assess_image_quality`), and a 6-step commissioning checklist (`/api/v1/plant/profiles/{key}/probe/`, `/test-capture/`).
+- **Dataset & Labeling Studio (`/datasets/`, `visionline/dataset_studio.py`)**: versioned SKU collections (`DatasetCollection`, `DatasetSample`), EXIF-stripped image upload, normalized `[0..1]` defect regions, SHA-256 + dHash cross-split duplicate blocking, reproducible ZIP bundle export (`manifest.json` + `X-Dataset-SHA256`), and an `OperatorCorrection` approval workflow preventing unapproved auto-retraining.
+- **Model Lifecycle Governance (`visionline/model_governance.py`)**: explicit QA model approval (`approved` status + `ModelDeploymentEvent` audit trail), `max_fnr` validation gate, recipe/SKU/station model comparison (`/api/v1/plant/models/compare/`), and evidence-based retraining advisories (`auto_retrain_disabled=True`).
+- **Industrial Protocol Integration (`visionline/industrial_io.py`)**: **OPC 40100-1 (OPC UA for Machine Vision)** state machine and method harness (`GetRecipeList`, `PrepareRecipe`, `StartSingleJob`, `GetResultById`, `AcknowledgeResult`, `ReleaseResultHandle`, disconnect/recovery), **MQTT** event/telemetry publisher with offline outbox queuing and recovery, physical PLC adapter contract, `IndustrialCommandAudit` persistence, dry-run default, and machine safety boundary enforcement.
+- **Production & Quality Supervision Center (`/operations/`, `visionline/quality_analytics.py`)**: shift breakdown, OK/NG yield, availability, P50/P95 latency, throughput, SVG defect Pareto analysis, PSI distribution-shift detector, SKU & station comparison, active model industrial metrics, and interactive OPC 40100-1 / MQTT workbench—fully localized in ES/EN and responsive across `360px`–`1440px` in light and dark modes.
+- Added [docs/industrial-validation.md](docs/industrial-validation.md) documenting the validation program, dataset licensing boundaries, and verified vs uncommissioned hardware/protocol matrix.
+
 ## v0.8.1 — 2026-12-26
 
 ### Security

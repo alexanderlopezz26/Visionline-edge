@@ -14,7 +14,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from .dataset import IMAGE_SUFFIXES, SEED, images, rates
-from .models import Inspection, InspectionRecipe, InspectionReview, ModelVersion, PlantProfile
+from .models import Inspection, InspectionRecipe, InspectionReview, ModelDeploymentEvent, ModelVersion, PlantProfile
+from .validation_program import compute_industrial_metrics
 from .vision import (
     PROTOCOL_V2,
     SUPPORTED_PROTOCOLS,
@@ -235,21 +236,16 @@ def _evaluate_split(
             res = decision(score, thresh)
             rows.append({"label": label, "score": score, "decision": res, "inference_ms": elapsed})
 
-    overall = rates(rows)
-    p = overall["precision"] or 0.0
-    r = overall["recall"] or 0.0
-    f1 = (2.0 * p * r / (p + r)) if (p + r) > 0 else 0.0
-    timings = [row["inference_ms"] for row in rows if row["inference_ms"] is not None]
+    overall = compute_industrial_metrics(rows, risk_profile=risk_profile)
     by_class = {
         label: rates([row for row in rows if row["label"] in ("good", label)])
         for label in eval_groups if label != "good"
     }
     return {
         **overall,
-        "f1": round(f1, 4),
         "effective_threshold": thresh,
-        "inference_ms_p50": round(float(np.percentile(timings, 50)), 3) if timings else None,
-        "inference_ms_p95": round(float(np.percentile(timings, 95)), 3) if timings else None,
+        "inference_ms_p50": overall["latency_p50_ms"],
+        "inference_ms_p95": overall["latency_p95_ms"],
         "by_class": by_class,
     }
 
@@ -263,6 +259,7 @@ def train_and_validate_model(
     min_f1: float = 0.60,
     min_recall: float = 0.50,
     max_fpr: float = 0.15,
+    max_fnr: float = 1.0,
     artifact_root: Path | None = None,
 ) -> ModelVersion:
     """Train a station-specific model, enforce leakage checks and validation gate, and persist a versioned record."""
@@ -353,6 +350,8 @@ def train_and_validate_model(
             gate_reasons.append(f"Recall {(metrics['recall'] or 0.0):.3f} < required {min_recall:.3f}")
         if (metrics["fpr"] or 0.0) > max_fpr:
             gate_reasons.append(f"FPR {(metrics['fpr'] or 0.0):.3f} > allowed {max_fpr:.3f}")
+        if (metrics.get("fnr") or 0.0) > max_fnr:
+            gate_reasons.append(f"FNR {(metrics.get('fnr') or 0.0):.3f} > allowed {max_fnr:.3f}")
         if (metrics.get("normal_errors", 0) + metrics.get("anomaly_errors", 0)) > 0:
             gate_reasons.append("Validation split produced processing errors.")
         validation_passed = len(gate_reasons) == 0
@@ -408,6 +407,7 @@ def train_and_validate_model(
             "min_f1": min_f1,
             "min_recall": min_recall,
             "max_fpr": max_fpr,
+            "max_fnr": max_fnr,
         },
         metrics={**metrics, "comparison_vs_active": comparison} if comparison else metrics,
         validation_passed=validation_passed,
@@ -416,6 +416,7 @@ def train_and_validate_model(
             "min_f1": min_f1,
             "min_recall": min_recall,
             "max_fpr": max_fpr,
+            "max_fnr": max_fnr,
             "reasons": gate_reasons,
         },
         status=ModelVersion.Status.VALIDATED if validation_passed else ModelVersion.Status.REJECTED,
@@ -424,8 +425,8 @@ def train_and_validate_model(
 
 
 @transaction.atomic
-def deploy_model_version(model_version_id) -> ModelVersion:
-    mv = ModelVersion.objects.select_for_update().select_related("recipe").get(pk=model_version_id)
+def deploy_model_version(model_version_id, *, actor: str = "engineer", reason: str = "", is_rollback: bool = False) -> ModelVersion:
+    mv = ModelVersion.objects.select_for_update().select_related("recipe", "recipe__plant").get(pk=model_version_id)
     if not mv.validation_passed:
         raise ValidationGateError("Cannot deploy a model version that has not passed the validation gate")
     # Verify artifact exists and checksum matches before activating
@@ -434,6 +435,11 @@ def deploy_model_version(model_version_id) -> ModelVersion:
     if loaded.version != mv.artifact_sha256:
         raise ValidationGateError("Model artifact SHA-256 mismatch; deployment blocked")
 
+    previous = (
+        ModelVersion.objects.filter(recipe=mv.recipe, status=ModelVersion.Status.DEPLOYED)
+        .exclude(pk=mv.pk)
+        .first()
+    )
     ModelVersion.objects.filter(
         recipe=mv.recipe, status=ModelVersion.Status.DEPLOYED
     ).exclude(pk=mv.pk).update(status=ModelVersion.Status.ARCHIVED)
@@ -441,11 +447,21 @@ def deploy_model_version(model_version_id) -> ModelVersion:
     mv.status = ModelVersion.Status.DEPLOYED
     mv.deployed_at = timezone.now()
     mv.save(update_fields=["status", "deployed_at"])
+
+    ModelDeploymentEvent.objects.create(
+        recipe=mv.recipe,
+        model_version=mv,
+        previous_version=previous,
+        action=ModelDeploymentEvent.Action.ROLLED_BACK if is_rollback else ModelDeploymentEvent.Action.DEPLOYED,
+        actor=str(actor or "engineer")[:60],
+        reason=str(reason or ("Rollback to previous validated model." if is_rollback else "Activated validated model."))[:300],
+        station_name=mv.recipe.plant.station_name,
+    )
     return mv
 
 
 @transaction.atomic
-def rollback_model_version(recipe_id, target_version_id=None) -> ModelVersion:
+def rollback_model_version(recipe_id, target_version_id=None, *, actor: str = "engineer", reason: str = "") -> ModelVersion:
     recipe = InspectionRecipe.objects.get(pk=recipe_id)
     if target_version_id is not None:
         target = ModelVersion.objects.select_for_update().get(pk=target_version_id, recipe=recipe)
@@ -458,7 +474,7 @@ def rollback_model_version(recipe_id, target_version_id=None) -> ModelVersion:
         )
         if target is None:
             raise ValidationGateError("No previous validated model version is available for rollback")
-    return deploy_model_version(target.pk)
+    return deploy_model_version(target.pk, actor=actor, reason=reason, is_rollback=True)
 
 
 _DRIFT_CACHE: dict[tuple, dict] = {}
