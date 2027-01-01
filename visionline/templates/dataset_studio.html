@@ -35,7 +35,18 @@
         <div><dt>License</dt><dd id="col-license">—</dd></div>
         <div><dt>Split breakdown</dt><dd id="col-splits">—</dd></div>
         <div><dt>Duplicate alerts</dt><dd id="col-dups">0</dd></div>
+        <div><dt>Training path</dt><dd id="col-training-dir">—</dd></div>
       </dl>
+      <div class="actions">
+        <button type="button" id="bump-version-btn" class="button button-secondary button-small">Bump dataset version</button>
+        <a id="train-with-dataset-link" class="button button-secondary button-small" href="{% url 'plant-studio' %}">Open in model trainer</a>
+      </div>
+      <form id="category-form" class="plant-form">
+        <div class="form-row-2">
+          <div class="field"><label for="new-category-input">Add defect category</label><input id="new-category-input" maxlength="48" placeholder="e.g. hairline_crack"></div>
+          <div class="field"><label for="add-category-btn">Category action</label><button type="submit" id="add-category-btn" class="button button-secondary">Add category</button></div>
+        </div>
+      </form>
       <details class="advanced-box">
         <summary>Create new dataset collection</summary>
         <form id="collection-form" class="plant-form">
@@ -99,12 +110,52 @@
           <button type="submit" id="sample-upload-btn" class="button button-primary">Import &amp; verify sample</button>
         </div>
       </form>
+      <details class="advanced-box">
+        <summary>Bulk import from authorized directory</summary>
+        <form id="bulk-import-form" class="plant-form">
+          <div class="field"><label for="bulk-dir">Workspace directory path</label><input id="bulk-dir" required value="data/demo/train/good" maxlength="260"></div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="bulk-split">Target split</label>
+              <select id="bulk-split">
+                <option value="train">Train (normal only)</option>
+                <option value="calibration">Calibration (normal only)</option>
+                <option value="validation">Validation</option>
+                <option value="test">Test</option>
+              </select>
+            </div>
+            <div class="field"><label for="bulk-label">Target label</label><input id="bulk-label" value="good" required maxlength="48"></div>
+          </div>
+          <button type="submit" id="bulk-import-btn" class="button button-secondary">Import folder with duplicate check</button>
+        </form>
+      </details>
     </section>
   </div>
 
   <section class="panel" aria-labelledby="samples-table-title">
     <div class="section-heading">
       <div><p class="section-kicker">03 Labeled inventory</p><h2 id="samples-table-title">Dataset samples &amp; duplicate audit</h2></div>
+      <p class="section-hint">Click any sample row to inspect the image and draw defect regions.</p>
+    </div>
+    <div id="sample-annotator-box" class="commissioning-box" hidden>
+      <div class="commissioning-head">
+        <h3 class="sub-heading" id="annotator-title">Visual defect region editor</h3>
+        <button type="button" id="annotator-close-btn" class="button button-secondary button-small">Close editor</button>
+      </div>
+      <div class="roi-layout">
+        <div class="roi-canvas-wrap">
+          <canvas id="sample-canvas" width="400" height="300" aria-label="Interactive defect region annotation canvas"></canvas>
+        </div>
+        <div class="roi-sidebar">
+          <div class="field"><label for="ann-label">Sample label</label><input id="ann-label" maxlength="48"></div>
+          <div class="field"><label for="ann-region-cat">New box category</label><input id="ann-region-cat" value="scratch" maxlength="48"></div>
+          <ul id="ann-regions-list" class="zones-list"></ul>
+          <div class="actions">
+            <button type="button" id="ann-clear-btn" class="button button-secondary button-small">Clear regions</button>
+            <button type="button" id="ann-save-btn" class="button button-primary button-small">Save sample annotation</button>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="scroll" role="region" aria-label="Dataset samples table" tabindex="0">
       <table>

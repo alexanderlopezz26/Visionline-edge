@@ -17,6 +17,20 @@
     </div>
   </section>
 
+  <section class="active-profile-bar" aria-label="Operations time window and refresh controls">
+    <div class="active-profile-items">
+      <label class="field-inline" for="ops-window-select">
+        <span>Analysis window</span>
+        <select id="ops-window-select">
+          <option value="24">Last 24 hours</option>
+          <option value="168" selected>Last 7 days</option>
+          <option value="720">Last 30 days</option>
+        </select>
+      </label>
+    </div>
+    <button type="button" id="ops-refresh-btn" class="button button-secondary button-small">Refresh metrics</button>
+  </section>
+
   <p id="ops-notice" class="notice" role="alert" hidden></p>
 
   <section class="kpi-strip" aria-label="Production key performance indicators">
@@ -25,7 +39,7 @@
     <article class="kpi-card"><span>Availability</span><strong id="kpi-availability">—</strong></article>
     <article class="kpi-card"><span>Latency P50 / P95</span><strong id="kpi-latency">—</strong></article>
     <article class="kpi-card"><span>Throughput</span><strong id="kpi-throughput">—</strong></article>
-    <article class="kpi-card"><span>Open review queue</span><strong id="kpi-review">0</strong></article>
+    <a class="kpi-card kpi-card-link" href="{% url 'review-queue' %}"><span>Open review queue</span><strong id="kpi-review">0</strong></a>
   </section>
 
   <div class="plant-grid">
@@ -35,6 +49,8 @@
       </div>
       <div id="dist-shift-banner" class="verification-banner" role="status">Evaluating distribution stability...</div>
       <div id="pareto-chart" class="svg-chart-wrap" aria-label="Pareto defect chart"></div>
+      <h3 class="sub-heading">Reject rate trend</h3>
+      <div id="trend-chart" class="svg-chart-wrap" aria-label="Reject rate chronological trend chart"></div>
       <div class="scroll" role="region" aria-label="Pareto defect table" tabindex="0">
         <table>
           <caption class="visually-hidden">Defect categories sorted by frequency with individual share and cumulative Pareto percentage</caption>
@@ -183,9 +199,12 @@
         </dl>
         <div class="actions">
           <button type="button" id="opcua-job-btn" class="button button-primary button-small">Run StartSingleJob</button>
+          <button type="button" id="opcua-selftest-btn" class="button button-secondary button-small">Run OPC 40100-1 self-test</button>
+          <button type="button" id="opcua-timeout-btn" class="button button-secondary button-small">Simulate timeout</button>
           <button type="button" id="opcua-disconnect-btn" class="button button-secondary button-small">Simulate disconnect</button>
           <button type="button" id="opcua-reconnect-btn" class="button button-secondary button-small">Reconnect &amp; recover</button>
         </div>
+        <p id="opcua-selftest-summary" class="helper-text" role="status"></p>
       </div>
       <div>
         <h3 class="sub-heading">MQTT events &amp; telemetry</h3>
@@ -215,6 +234,48 @@
         </thead>
         <tbody id="industrial-audit-tbody">
           <tr><td colspan="5" class="empty-cell">No industrial protocol commands logged yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="validation-suite-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">07 Industrial validation &amp; licensing</p><h2 id="validation-suite-title">Multi-condition benchmark &amp; risk thresholds</h2></div>
+      <button type="button" id="run-validation-btn" class="button button-primary button-small">Run multi-condition validation</button>
+    </div>
+    <p id="validation-run-status" class="helper-text" role="status">Run the MIT-licensed multi-SKU benchmark (lighting, position, focus blur, exposure, alternate camera, unknown product) to compare v1 vs v2 without using MVTec AD for commercial training.</p>
+    <div class="scroll" role="region" aria-label="Multi-condition validation results table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Reproducible multi-SKU comparison of v1 vs v2 across industrial capture stress conditions</caption>
+        <thead>
+          <tr>
+            <th scope="col">SKU</th>
+            <th scope="col">Condition coverage</th>
+            <th scope="col">AUROC delta</th>
+            <th scope="col">F1 score (v2)</th>
+            <th scope="col">FPR &amp; FNR (v2)</th>
+            <th scope="col">Leakage check</th>
+          </tr>
+        </thead>
+        <tbody id="validation-results-tbody">
+          <tr><td colspan="6" class="empty-cell">Click Run multi-condition validation to execute reproducible suite</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 class="sub-heading">Dataset license compliance registry</h3>
+    <div class="scroll" role="region" aria-label="Dataset licensing registry table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Dataset licensing boundaries separating non-commercial academic benchmarks from commercially usable industrial suites</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dataset</th>
+            <th scope="col">License</th>
+            <th scope="col">Commercial use</th>
+            <th scope="col">Role</th>
+          </tr>
+        </thead>
+        <tbody id="license-registry-tbody">
+          <tr><td colspan="4" class="empty-cell">Loading license registry</td></tr>
         </tbody>
       </table>
     </div>

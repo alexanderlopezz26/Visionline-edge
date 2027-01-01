@@ -52,6 +52,11 @@
           <button class="button button-primary" type="submit">Record disposition</button>
         </form>
         {% endif %}
+        <div class="commissioning-box">
+          <h3 class="sub-heading">Dataset correction evidence</h3>
+          <p class="helper-text">Send a classification correction to Dataset Studio for engineering approval before any model retraining.</p>
+          <a class="button button-secondary button-small" href="{% url 'dataset-studio' %}?inspection_id={{ inspection.pk }}">Send correction to Dataset Studio</a>
+        </div>
       </section>
     </div>
 {% endblock %}

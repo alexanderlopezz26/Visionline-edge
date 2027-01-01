@@ -106,12 +106,12 @@ Run the decoupled station clock, test suite, or latency benchmark:
 | `GET` | `/api/v1/station/status/?include=inspections`, `/inputs/`, `/metrics/` | Combined station state + recent inspections, input listing, and aggregate metrics |
 | `POST` | `/api/v1/station/commands/` | Start/stop replay or change simulated controller scenario |
 | `GET`, `POST` | `/api/v1/plant/profiles/`, `/recipes/`, `/overview/` | Manage plants, stations, and recipes |
-| `POST` | `/api/v1/plant/profiles/{key}/probe/`, `/test-capture/` | Camera connection probe, test capture, and optical quality verification |
+| `GET`, `POST` | `/api/v1/plant/devices/discover/`, `/profiles/{key}/probe/`, `/test-capture/` | Local replay & UVC device discovery, connection probe, test capture with preview, and optical quality check |
 | `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configure ROIs, run gated training (`F1`/`Recall`/`FPR`/`FNR`), deploy, and rollback |
 | `GET`, `POST` | `/api/v1/plant/models/{key}/approve/`, `/deploy/`, `/models/compare/` | Approve, deploy, and compare model versions by recipe, SKU, and station |
-| `GET`, `POST` | `/api/v1/datasets/`, `/datasets/{key}/samples/`, `/export/`, `/corrections/` | Manage datasets, defect region labels, reproducible ZIP export, and approved operator corrections |
-| `GET`, `POST` | `/api/v1/industrial/status/`, `/opcua/command/`, `/mqtt/publish/` | Dry-run OPC 40100-1 (Machine Vision) and MQTT status, commands, and offline recovery |
-| `GET` | `/api/v1/operations/summary/` and `/api/v1/plant/drift/` | Production & Quality Center analytics (shifts, Pareto, distribution shift, SKU, stations, drift) |
+| `GET`, `POST` | `/api/v1/datasets/`, `/samples/`, `/import-directory/`, `/bump-version/`, `/export/`, `/corrections/` | Manage datasets, visual region annotator, bulk folder import, reproducible ZIP export, and approved operator corrections |
+| `GET`, `POST` | `/api/v1/industrial/status/`, `/opcua/command/`, `/opcua/selftest/`, `/mqtt/publish/` | Dry-run OPC 40100-1 (Machine Vision) 11-step self-test, commands, and MQTT offline recovery |
+| `GET`, `POST` | `/api/v1/operations/summary/`, `/api/v1/validation/run/`, and `/api/v1/plant/drift/` | Production & Quality Center analytics (shifts, Pareto, trends, PSI, multi-condition benchmark, drift) |
 
 ---
 

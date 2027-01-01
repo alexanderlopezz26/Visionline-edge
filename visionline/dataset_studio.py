@@ -470,3 +470,116 @@ def review_operator_correction(
     corr.promoted_sample = promoted
     corr.save(update_fields=["approval_status", "reviewed_by", "reviewed_at", "review_note", "promoted_sample"])
     return corr
+
+
+@transaction.atomic
+def add_collection_category(collection: DatasetCollection, raw_category: str) -> list[str]:
+    """Register a new normalized defect category on a DatasetCollection."""
+    cat = normalize_label(raw_category)
+    cats = list(collection.categories or ["good"])
+    if cat not in cats:
+        cats.append(cat)
+        collection.categories = cats
+        collection.save(update_fields=["categories", "updated_at"])
+    return cats
+
+
+@transaction.atomic
+def bump_collection_version(
+    collection: DatasetCollection,
+    *,
+    new_version_tag: str | None = None,
+    note: str = "",
+) -> DatasetCollection:
+    """Increment or assign a new dataset version tag and append a snapshot entry to provenance."""
+    if new_version_tag and new_version_tag.strip():
+        tag = new_version_tag.strip()[:48]
+    else:
+        m = re.match(r"^(.*?)(\d+)$", collection.version_tag or "v1.0")
+        tag = f"{m.group(1)}{int(m.group(2)) + 1}" if m else f"{collection.version_tag}.1"
+
+    prov = dict(collection.provenance or {})
+    history = list(prov.get("version_history") or [])
+    sample_count = DatasetSample.objects.filter(collection=collection).count()
+    history.append({
+        "previous_version": collection.version_tag,
+        "new_version": tag,
+        "sample_count": sample_count,
+        "note": str(note or "Dataset version snapshot").strip()[:240],
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+    })
+    prov["version_history"] = history[-25:]
+    collection.version_tag = tag
+    collection.provenance = prov
+    collection.save(update_fields=["version_tag", "provenance", "updated_at"])
+    return collection
+
+
+def collection_training_path(collection: DatasetCollection) -> str:
+    """Return the workspace-relative training directory path for a DatasetCollection."""
+    col_dir = (_datasets_root() / str(collection.id)).resolve()
+    col_dir.mkdir(parents=True, exist_ok=True)
+    if settings.BASE_DIR.resolve() in col_dir.parents:
+        return col_dir.relative_to(settings.BASE_DIR.resolve()).as_posix()
+    return str(col_dir)
+
+
+def import_directory_into_collection(
+    collection: DatasetCollection,
+    directory_path: str | Path,
+    *,
+    split: str = "train",
+    label: str = "good",
+    capture_conditions: dict | None = None,
+    max_files: int = 100,
+) -> dict:
+    """Bulk-import PNG/JPEG files from an authorized workspace directory with duplicate guards."""
+    from . import plant_ops
+    from .dataset import IMAGE_SUFFIXES
+
+    root = plant_ops.resolve_safe_path(directory_path, must_exist=True, expect_dir=True)
+    imported = 0
+    skipped_duplicates = 0
+    failed = 0
+    details: list[str] = []
+
+    files = sorted(
+        p for p in root.iterdir()
+        if p.is_file() and not p.is_symlink() and p.suffix.lower() in IMAGE_SUFFIXES
+    )[:max_files]
+
+    for img_path in files:
+        try:
+            raw = img_path.read_bytes()
+            _, dup = ingest_sample(
+                collection,
+                raw,
+                filename=img_path.name,
+                split=split,
+                label=label,
+                capture_conditions=capture_conditions or {"source_directory": root.name},
+                source_origin=f"directory_import:{root.name}",
+                block_cross_split_duplicates=True,
+            )
+            if dup.get("is_duplicate"):
+                skipped_duplicates += 1
+            imported += 1
+        except ValueError as exc:
+            if "Duplicate leakage blocked" in str(exc):
+                skipped_duplicates += 1
+            else:
+                failed += 1
+            if len(details) < 10:
+                details.append(f"{img_path.name}: {exc}")
+        except (OSError, InvalidImage) as exc:
+            failed += 1
+            if len(details) < 10:
+                details.append(f"{img_path.name}: {exc}")
+
+    return {
+        "imported": imported,
+        "skipped_duplicates": skipped_duplicates,
+        "failed": failed,
+        "training_dir": collection_training_path(collection),
+        "details": details,
+    }

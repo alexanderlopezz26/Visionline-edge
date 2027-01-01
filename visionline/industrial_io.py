@@ -99,6 +99,8 @@ class OpcUaVisionServerAdapter(IndustrialAdapter):
                 "GetResultListFiltered",
                 "AcknowledgeResult",
                 "ReleaseResultHandle",
+                "PublishError",
+                "SimulateTimeout",
                 "ResetError",
                 "SimulateDisconnect",
                 "Reconnect",
@@ -172,6 +174,36 @@ class OpcUaVisionServerAdapter(IndustrialAdapter):
             resp = {"vision_state": self._state}
             audit = self._audit(method, status=IndustrialCommandAudit.Status.ACKNOWLEDGED, payload=params, response=resp)
             return {"ok": True, "method": method, "audit_id": str(audit.id), "result": resp}
+
+        if method == "PublishError":
+            code = str(params.get("error_code") or "VISION_CAMERA_FAULT").strip()[:48]
+            detail = str(params.get("detail") or "Reported optical or inspection fault").strip()[:160]
+            self._state = "Error"
+            self._last_error = f"{code}: {detail}"
+            resp = {"vision_state": self._state, "error_code": code, "detail": detail, "dry_run": self.dry_run}
+            audit = self._audit(
+                method,
+                status=IndustrialCommandAudit.Status.ACKNOWLEDGED,
+                payload=params,
+                response=resp,
+                error=self._last_error,
+                direction="outbound",
+            )
+            return {"ok": True, "method": method, "audit_id": str(audit.id), "result": resp}
+
+        if method == "SimulateTimeout":
+            timeout_ms = int(params.get("timeout_ms") or 4000)
+            self._state = "Error"
+            self._last_error = f"OPC UA ACK timeout after {timeout_ms} ms"
+            resp = {"vision_state": self._state, "timeout_ms": timeout_ms, "retry_recommended": True}
+            audit = self._audit(
+                method,
+                status=IndustrialCommandAudit.Status.FAILED,
+                payload=params,
+                response=resp,
+                error=self._last_error,
+            )
+            return {"ok": False, "method": method, "timeout": True, "audit_id": str(audit.id), "error": self._last_error, "result": resp}
 
         if method == "GetRecipeList":
             items = [
@@ -490,6 +522,58 @@ class PhysicalControllerAdapterContract(IndustrialAdapter):
 opcua_adapter = OpcUaVisionServerAdapter(dry_run=True)
 mqtt_adapter = MqttTelemetryAdapter(dry_run=True)
 plc_contract = PhysicalControllerAdapterContract()
+
+
+def run_opcua_client_selftest() -> dict:
+    """Execute a complete reproducible OPC 40100-1 loopback test client handshake.
+
+    Exercises recipe discovery, recipe preparation, single job execution, result retrieval,
+    ACK confirmation, handle release, fault/timeout reset, disconnect queuing, and recovery.
+    Explicitly tagged as loopback_test_harness (NOT a commissioned physical PLC).
+    """
+    _, active_recipe = plant_ops.ensure_default_plant_and_recipe()
+    opcua_adapter._connected = True
+    opcua_adapter._state = "Ready"
+    steps: list[dict] = []
+
+    def _step(name: str, method: str, params: dict | None = None, *, expect_ok: bool = True) -> dict:
+        res = opcua_adapter.execute_command(method, params or {})
+        passed = bool(res.get("ok")) is expect_ok
+        steps.append({
+            "step": name,
+            "method": method,
+            "passed": passed,
+            "audit_id": res.get("audit_id"),
+            "summary": res.get("error") or str(res.get("result", {}).get("ProcessingResult") or res.get("result", {}).get("vision_state") or "OK"),
+        })
+        return res
+
+    _step("list_recipes", "GetRecipeList")
+    _step("prepare_recipe", "PrepareRecipe", {"ExternalId": active_recipe.product_code})
+    job = _step("start_single_job", "StartSingleJob", {"part_id": f"SELFTEST-{uuid.uuid4().hex[:6].upper()}"})
+    if job.get("ok"):
+        rid = job["result"]["ResultId"]
+        hdl = job["result"]["ResultHandle"]
+        _step("get_result", "GetResultById", {"ResultId": rid})
+        _step("ack_result", "AcknowledgeResult", {"ResultId": rid})
+        _step("release_handle", "ReleaseResultHandle", {"ResultHandle": hdl})
+    _step("simulate_timeout", "SimulateTimeout", {"timeout_ms": 1500}, expect_ok=False)
+    _step("reset_error", "ResetError")
+    _step("simulate_disconnect", "SimulateDisconnect")
+    _step("queue_while_offline", "GetRecipeList", expect_ok=False)
+    _step("reconnect_and_recover", "Reconnect")
+
+    all_passed = all(s["passed"] for s in steps)
+    return {
+        "passed": all_passed,
+        "transport_mode": "loopback_test_harness",
+        "physical_plc_commissioned": False,
+        "dry_run": opcua_adapter.dry_run,
+        "total_steps": len(steps),
+        "passed_steps": sum(1 for s in steps if s["passed"]),
+        "steps": steps,
+        "safety_notice": SAFETY_NOTICE,
+    }
 
 
 def industrial_overview() -> dict:

@@ -4,10 +4,17 @@ const byId = (id) => document.getElementById(id);
 const csrfToken = document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.split("=")[1] || "";
 
 let overviewState = null;
+let selectedPlantId = null;
 let currentZones = [];
 let refImage = null;
 let dragStart = null;
 let dragCurrent = null;
+
+function setBusy(btn, busy) {
+  if (!btn) return;
+  btn.disabled = busy;
+  btn.setAttribute("aria-busy", String(busy));
+}
 
 async function apiCall(url, payload) {
   const opts = payload !== undefined ? {
@@ -35,7 +42,51 @@ function activeRecipe() {
 
 function activePlant() {
   if (!overviewState) return null;
+  if (selectedPlantId) {
+    const match = overviewState.plants.find((p) => p.id === selectedPlantId);
+    if (match) return match;
+  }
   return overviewState.plants.find((p) => p.id === overviewState.active_plant_id) || overviewState.plants[0] || null;
+}
+
+function renderPlantSelector(plants, current) {
+  const sel = byId("plant-select");
+  if (!sel) return;
+  sel.replaceChildren(...(plants || []).map((p) => new Option(
+    `${p.plant_name} / ${p.line_name} / ${p.station_name} (${p.camera_name})`,
+    p.id
+  )));
+  if (current) sel.value = current.id;
+}
+
+async function loadModelComparison() {
+  const tbody = byId("compare-models-tbody");
+  if (!tbody) return;
+  const sku = (byId("compare-sku-filter")?.value || "").trim();
+  const qs = sku ? `?sku=${encodeURIComponent(sku)}` : "";
+  try {
+    const data = await apiCall(`/api/v1/plant/models/compare/${qs}`);
+    const rows = data.models || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No trained models available for comparison</td></tr>';
+      return;
+    }
+    const fmt = (v) => (v == null ? "—" : Number(v).toFixed(3));
+    tbody.replaceChildren(...rows.map((m) => {
+      const tr = document.createElement("tr");
+      tr.insertCell().textContent = `${m.version_tag} (${m.status})`;
+      tr.insertCell().textContent = `${m.product_code} / ${m.recipe_name}`;
+      tr.insertCell().textContent = m.station_name;
+      tr.insertCell().textContent = `${fmt(m.metrics?.auroc)} / ${fmt(m.metrics?.f1)}`;
+      tr.insertCell().textContent = `${fmt(m.metrics?.fpr)} / ${fmt(m.metrics?.fnr)}`;
+      tr.insertCell().textContent = m.approved_by || "Pending";
+      const lp = m.live_production || {};
+      tr.insertCell().textContent = lp.inspections ? `${(lp.fail_rate * 100).toFixed(1)}% (${lp.inspections})` : "No runs";
+      return tr;
+    }));
+  } catch (err) {
+    showNotice(err.message, true);
+  }
 }
 
 function renderPlantForm(plant) {
@@ -310,13 +361,23 @@ async function loadOverview() {
     const plant = activePlant();
     const recipe = activeRecipe();
     byId("active-recipe-badge").textContent = recipe ? `${recipe.name} (${recipe.product_code})` : "None";
+    renderPlantSelector(overviewState.plants, plant);
     renderPlantForm(plant);
     renderCommissioning(overviewState.commissioning);
+    if (plant?.commissioning_state?.last_capture_preview_path) {
+      const wrap = byId("test-capture-preview-wrap");
+      const img = byId("test-capture-preview");
+      if (wrap && img) {
+        img.src = `/api/v1/plant/profiles/${plant.id}/test-capture/image/?t=${Date.now()}`;
+        wrap.hidden = false;
+      }
+    }
     renderRecipes(overviewState.recipes);
     renderModels(overviewState.models);
     renderDeploymentHistory(overviewState.deployment_history);
     renderDrift(overviewState.drift);
     renderRetrainAdvisory(overviewState.retraining_recommendation);
+    loadModelComparison();
     currentZones = (recipe?.zones || []).map((z) => ({ ...z }));
     renderZonesList();
 
@@ -415,24 +476,115 @@ function initEvents() {
     }
   });
 
+  byId("plant-select")?.addEventListener("change", (e) => {
+    selectedPlantId = e.target.value;
+    const p = activePlant();
+    if (p) renderPlantForm(p);
+  });
+
+  byId("discover-devices-btn")?.addEventListener("click", async () => {
+    const btn = byId("discover-devices-btn");
+    setBusy(btn, true);
+    try {
+      const data = await apiCall("/api/v1/plant/devices/discover/");
+      const box = byId("discovered-devices-box");
+      const list = byId("discovered-devices-list");
+      const note = byId("discovered-devices-note");
+      const items = [
+        ...(data.replay_sources || []).map((d) => ({
+          badge: d.verified ? "OK" : "EMPTY",
+          done: d.verified,
+          label: `${d.name} (${d.image_count} images) — ${d.note}`,
+          sourceType: d.source_type,
+          sourceUri: d.source_uri,
+          camName: d.name,
+        })),
+        ...(data.usb_uvc_devices || []).map((d) => ({
+          badge: "UVC",
+          done: false,
+          label: `${d.name} [${d.device_id}] — ${d.note}`,
+          sourceType: d.source_type,
+          sourceUri: d.source_uri,
+          camName: d.name,
+        })),
+      ];
+      if (!items.length) {
+        list.innerHTML = '<li class="empty-cell">No local replay sources or USB cameras detected</li>';
+      } else {
+        list.replaceChildren(...items.map((item) => {
+          const li = document.createElement("li");
+          li.className = "commissioning-step";
+          li.dataset.done = item.done ? "true" : "false";
+          const badge = document.createElement("span");
+          badge.className = "step-badge";
+          badge.textContent = item.badge;
+          const text = document.createElement("span");
+          text.textContent = item.label;
+          const useBtn = document.createElement("button");
+          useBtn.type = "button";
+          useBtn.className = "button button-small button-secondary";
+          useBtn.textContent = "Use";
+          useBtn.addEventListener("click", () => {
+            byId("camera-name").value = item.camName;
+            byId("source-type").value = item.sourceType;
+            byId("source-uri").value = item.sourceUri || "";
+            showNotice(`Selected ${item.camName}. Save plant profile to persist.`);
+          });
+          li.append(badge, text, useBtn);
+          return li;
+        }));
+      }
+      if (note) {
+        const sdk = data.sdk_readiness || {};
+        note.textContent = `${data.honesty_notice} SDK status: OpenCV UVC=${sdk.opencv_uvc_installed ? "installed" : "not installed"}, Harvesters GenICam=${sdk.harvesters_genicam_installed ? "installed" : "not installed"}.`;
+      }
+      box.hidden = false;
+    } catch (err) {
+      showNotice(err.message, true);
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  byId("close-discover-btn")?.addEventListener("click", () => {
+    const box = byId("discovered-devices-box");
+    if (box) box.hidden = true;
+  });
+
+  byId("compare-refresh-btn")?.addEventListener("click", () => loadModelComparison());
+
   byId("probe-camera-btn")?.addEventListener("click", async () => {
     const plant = activePlant();
     if (!plant) return;
+    const btn = byId("probe-camera-btn");
+    setBusy(btn, true);
     try {
       const res = await apiCall(`/api/v1/plant/profiles/${plant.id}/probe/`, {});
       renderCommissioning(res.commissioning);
       showNotice(res.probe?.message || "Connection probe completed.", !res.probe?.verified);
     } catch (err) {
       showNotice(err.message, true);
+    } finally {
+      setBusy(btn, false);
     }
   });
 
   byId("test-capture-btn")?.addEventListener("click", async () => {
     const plant = activePlant();
     if (!plant) return;
+    const btn = byId("test-capture-btn");
+    setBusy(btn, true);
     try {
       const res = await apiCall(`/api/v1/plant/profiles/${plant.id}/test-capture/`, {});
       renderCommissioning(res.commissioning);
+      if (res.preview_url) {
+        const wrap = byId("test-capture-preview-wrap");
+        const img = byId("test-capture-preview");
+        if (wrap && img) {
+          img.src = `${res.preview_url}?t=${Date.now()}`;
+          wrap.hidden = false;
+        }
+      }
       const q = res.capture?.quality;
       showNotice(
         q
@@ -441,8 +593,17 @@ function initEvents() {
       );
     } catch (err) {
       showNotice(err.message, true);
+    } finally {
+      setBusy(btn, false);
     }
   });
+
+  // Pre-fill dataset_dir if navigated from Dataset Studio with ?dataset_dir=...
+  const urlParams = new URLSearchParams(window.location.search);
+  const prefillDir = urlParams.get("dataset_dir");
+  if (prefillDir && byId("train-dataset")) {
+    byId("train-dataset").value = prefillDir;
+  }
 
   byId("recipe-form").addEventListener("submit", async (e) => {
     e.preventDefault();

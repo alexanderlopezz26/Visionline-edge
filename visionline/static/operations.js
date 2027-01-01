@@ -5,6 +5,12 @@ const opsCsrf = document.cookie.split("; ").find((c) => c.startsWith("csrftoken=
 
 let opsState = null;
 
+function setOpsBusy(btn, busy) {
+  if (!btn) return;
+  btn.disabled = busy;
+  btn.setAttribute("aria-busy", String(busy));
+}
+
 async function opsApi(url, payload) {
   const opts = payload !== undefined ? {
     method: "POST",
@@ -30,6 +36,21 @@ function fmtOpt(val, suffix = "", digits = 2) {
   return `${Number(val).toFixed(digits)}${suffix}`;
 }
 
+function humanCategory(raw) {
+  const map = {
+    unclassified_anomaly: "Unclassified anomaly",
+    confirmed_defect: "Confirmed defect",
+    false_reject: "False reject",
+    technical_issue: "Technical issue",
+    inconclusive: "Inconclusive",
+    subtle_scratch: "Subtle scratch",
+    surface_stain: "Surface stain",
+    edge_chip: "Edge chip",
+    unknown_product: "Unknown product",
+  };
+  return map[raw] || String(raw || "—").replace(/_/g, " ");
+}
+
 function renderParetoChart(pareto) {
   const wrap = opsById("pareto-chart");
   if (!wrap) return;
@@ -46,7 +67,7 @@ function renderParetoChart(pareto) {
     const x = 24 + idx * (barW + 10);
     const barH = Math.max(8, Math.round((item.count / maxCnt) * 95));
     const y = 112 - barH;
-    const label = item.category.slice(0, 11);
+    const label = humanCategory(item.category).slice(0, 11);
     return (
       `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="var(--accent)" opacity="0.85"></rect>` +
       `<text x="${x + barW / 2}" y="${y - 4}" text-anchor="middle" font-size="10" fill="var(--ink)">${item.count}</text>` +
@@ -65,6 +86,55 @@ function renderParetoChart(pareto) {
     bars +
     `<polyline points="${pts}" fill="none" stroke="var(--warning)" stroke-width="2.2"></polyline>` +
     `</svg>`;
+}
+
+function renderTrendChart(trends) {
+  const wrap = opsById("trend-chart");
+  if (!wrap) return;
+  if (!trends || !trends.length) {
+    wrap.innerHTML = "";
+    return;
+  }
+  const w = 480;
+  const h = 115;
+  const padX = 28;
+  const span = Math.max(1, trends.length - 1);
+  const pts = trends.map((t, idx) => {
+    const x = padX + Math.round((idx / span) * (w - padX * 2));
+    const y = 86 - Math.round((Math.min(100, Number(t.ng_rate_pct || 0)) / 100) * 66);
+    return { x, y, label: t.label, val: t.ng_rate_pct };
+  });
+  const poly = pts.map((p) => `${p.x},${p.y}`).join(" ");
+  const dots = pts.map((p) =>
+    `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="var(--accent)"></circle>` +
+    `<text x="${p.x}" y="104" text-anchor="middle" font-size="9" fill="var(--muted)">${p.label}</text>`
+  ).join("");
+  wrap.innerHTML =
+    `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Chronological reject rate trend" class="pareto-svg">` +
+    `<line x1="${padX}" y1="86" x2="${w - padX}" y2="86" stroke="var(--border)" stroke-width="1"></line>` +
+    `<polyline points="${poly}" fill="none" stroke="var(--accent)" stroke-width="2"></polyline>` +
+    dots +
+    `</svg>`;
+}
+
+function renderLicenseRegistry(licenses) {
+  const tbody = opsById("license-registry-tbody");
+  if (!tbody) return;
+  const entries = Object.entries(licenses || {});
+  if (!entries.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No datasets registered</td></tr>';
+    return;
+  }
+  tbody.replaceChildren(...entries.map(([key, info]) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = key;
+    tr.insertCell().textContent = info.license || "—";
+    const commCell = tr.insertCell();
+    commCell.textContent = info.commercial_allowed ? "Allowed" : "Non-Commercial only";
+    commCell.dataset.result = info.commercial_allowed ? "PASS" : "FAIL";
+    tr.insertCell().textContent = humanCategory(info.role);
+    return tr;
+  }));
 }
 
 function renderOperations(data) {
@@ -89,8 +159,8 @@ function renderOperations(data) {
   banner.textContent = shiftInfo.message || "Distribution status unavailable.";
   banner.dataset.verified = shiftInfo.shift_detected ? "false" : "true";
 
-  // Pareto
   renderParetoChart(data.pareto || []);
+  renderTrendChart(data.trends || []);
   const paretoBody = opsById("pareto-tbody");
   const paretoRows = data.pareto || [];
   if (!paretoRows.length) {
@@ -98,7 +168,7 @@ function renderOperations(data) {
   } else {
     paretoBody.replaceChildren(...paretoRows.map((p) => {
       const tr = document.createElement("tr");
-      tr.insertCell().textContent = p.category;
+      tr.insertCell().textContent = humanCategory(p.category);
       tr.insertCell().textContent = String(p.count);
       tr.insertCell().textContent = `${p.share_pct}%`;
       tr.insertCell().textContent = `${p.cumulative_pct}%`;
@@ -106,7 +176,6 @@ function renderOperations(data) {
     }));
   }
 
-  // Shifts
   const shiftBody = opsById("shifts-tbody");
   shiftBody.replaceChildren(...(data.shifts || []).map((s) => {
     const tr = document.createElement("tr");
@@ -119,7 +188,6 @@ function renderOperations(data) {
     return tr;
   }));
 
-  // Camera errors
   const errBody = opsById("errors-tbody");
   const errRows = data.camera_errors || [];
   if (!errRows.length) {
@@ -133,7 +201,6 @@ function renderOperations(data) {
     }));
   }
 
-  // By SKU
   const skuBody = opsById("sku-tbody");
   const skuRows = data.by_sku || [];
   if (!skuRows.length) {
@@ -150,7 +217,6 @@ function renderOperations(data) {
     }));
   }
 
-  // By station
   const stBody = opsById("stations-tbody");
   const stRows = data.by_station || [];
   if (!stRows.length) {
@@ -167,7 +233,6 @@ function renderOperations(data) {
     }));
   }
 
-  // Active models & industrial metrics (Objective 7)
   const modBody = opsById("active-models-tbody");
   const modRows = data.active_models || [];
   if (!modRows.length) {
@@ -186,7 +251,8 @@ function renderOperations(data) {
     }));
   }
 
-  // Industrial IO (Objective 5)
+  renderLicenseRegistry(data.dataset_licenses);
+
   const io = data.industrial_io || {};
   const safetyEl = opsById("safety-notice-banner");
   safetyEl.textContent = io.safety_notice || "";
@@ -224,16 +290,26 @@ function renderOperations(data) {
 }
 
 async function loadOperations() {
+  const hours = opsById("ops-window-select")?.value || "168";
+  const btn = opsById("ops-refresh-btn");
+  setOpsBusy(btn, true);
   try {
-    const data = await opsApi("/api/v1/operations/summary/");
+    const data = await opsApi(`/api/v1/operations/summary/?hours=${encodeURIComponent(hours)}`);
     renderOperations(data);
   } catch (err) {
     showOpsNotice(err.message, true);
+  } finally {
+    setOpsBusy(btn, false);
   }
 }
 
 function initOperationsEvents() {
+  opsById("ops-window-select")?.addEventListener("change", () => loadOperations());
+  opsById("ops-refresh-btn")?.addEventListener("click", () => loadOperations());
+
   opsById("opcua-job-btn")?.addEventListener("click", async () => {
+    const btn = opsById("opcua-job-btn");
+    setOpsBusy(btn, true);
     try {
       const res = await opsApi("/api/v1/industrial/opcua/command/", { method: "StartSingleJob", params: {} });
       showOpsNotice(`OPC 40100-1 StartSingleJob completed: ${res.result?.ProcessingResult || "OK"} (${res.result?.PartId || ""})`);
@@ -241,7 +317,36 @@ function initOperationsEvents() {
     } catch (err) {
       showOpsNotice(err.message, true);
       await loadOperations();
+    } finally {
+      setOpsBusy(btn, false);
     }
+  });
+
+  opsById("opcua-selftest-btn")?.addEventListener("click", async () => {
+    const btn = opsById("opcua-selftest-btn");
+    const summaryEl = opsById("opcua-selftest-summary");
+    setOpsBusy(btn, true);
+    try {
+      const rep = await opsApi("/api/v1/industrial/opcua/selftest/", {});
+      if (summaryEl) {
+        summaryEl.textContent = `OPC 40100-1 loopback self-test: ${rep.passed_steps}/${rep.total_steps} steps passed (dry-run harness, physical PLC not commissioned).`;
+      }
+      showOpsNotice(`OPC 40100-1 self-test passed (${rep.passed_steps}/${rep.total_steps} steps).`);
+      await loadOperations();
+    } catch (err) {
+      showOpsNotice(err.message, true);
+    } finally {
+      setOpsBusy(btn, false);
+    }
+  });
+
+  opsById("opcua-timeout-btn")?.addEventListener("click", async () => {
+    try {
+      await opsApi("/api/v1/industrial/opcua/command/", { method: "SimulateTimeout", params: { timeout_ms: 2000 } });
+    } catch (err) {
+      showOpsNotice(err.message, true);
+    }
+    await loadOperations();
   });
 
   opsById("opcua-disconnect-btn")?.addEventListener("click", async () => {
@@ -291,6 +396,42 @@ function initOperationsEvents() {
       await loadOperations();
     } catch (err) {
       showOpsNotice(err.message, true);
+    }
+  });
+
+  opsById("run-validation-btn")?.addEventListener("click", async () => {
+    const btn = opsById("run-validation-btn");
+    const statusEl = opsById("validation-run-status");
+    const tbody = opsById("validation-results-tbody");
+    setOpsBusy(btn, true);
+    if (statusEl) statusEl.textContent = "Running multi-condition validation suite (v1 vs v2)...";
+    try {
+      const rep = await opsApi("/api/v1/validation/run/", { risk_profile: "balanced" });
+      if (statusEl) {
+        statusEl.textContent = `Completed ${rep.sku_count} SKUs (MIT suite, MVTec AD isolated as non-commercial academic benchmark).`;
+      }
+      tbody.replaceChildren(...(rep.skus || []).map((s) => {
+        const v2 = s.protocols?.["roi-photometric-multiscale-grad/v2"]?.test || {};
+        const delta = s.v2_vs_v1_test_delta || {};
+        const conds = Object.keys(v2.by_condition || {}).length;
+        const tr = document.createElement("tr");
+        tr.insertCell().textContent = s.sku;
+        tr.insertCell().textContent = `${conds} conditions / ${(s.cameras || []).length} cameras`;
+        tr.insertCell().textContent = delta.auroc_delta_v2_minus_v1 != null
+          ? `${delta.auroc_delta_v2_minus_v1 >= 0 ? "+" : ""}${Number(delta.auroc_delta_v2_minus_v1).toFixed(4)}`
+          : "—";
+        tr.insertCell().textContent = fmtOpt(v2.f1, "", 4);
+        tr.insertCell().textContent = `${fmtOpt(v2.fpr, "", 3)} / ${fmtOpt(v2.fnr, "", 3)}`;
+        const leakCell = tr.insertCell();
+        leakCell.textContent = s.leakage_audit?.leakage_detected ? "Leakage!" : "Zero leakage";
+        leakCell.dataset.result = s.leakage_audit?.leakage_detected ? "FAIL" : "PASS";
+        return tr;
+      }));
+      showOpsNotice("Multi-condition validation completed.");
+    } catch (err) {
+      showOpsNotice(err.message, true);
+    } finally {
+      setOpsBusy(btn, false);
     }
   });
 }

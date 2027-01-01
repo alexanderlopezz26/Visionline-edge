@@ -81,7 +81,11 @@ def test_industrial_validation_program_and_metrics(tmp_path):
             assert metric_key in v2_test
         assert "lighting_shift" in v2_test["by_condition"]
         assert "position_shift" in v2_test["by_condition"]
+        assert "focus_blur" in v2_test["by_condition"]
+        assert "exposure_shift" in v2_test["by_condition"]
         assert "alternate_camera" in v2_test["by_condition"]
+        assert "by_camera" in v2_test and len(v2_test["by_camera"]) >= 2
+        assert sku_rep["station"] and sku_rep["recipe"] and len(sku_rep["cameras"]) >= 2
         assert "unknown_product" in v2_test["by_defect"]
         # Unknown foreign products must be detected reliably
         assert v2_test["by_defect"]["unknown_product"]["recall"] == 1.0
@@ -131,6 +135,17 @@ def test_camera_adapters_honesty_quality_and_guided_commissioning(client, settin
     assert cap_data["capture"]["captured"] is True
     assert cap_data["capture"]["quality"]["sharpness_score"] >= 0
     assert cap_data["commissioning"]["completed_steps"] >= 4
+    assert cap_data["preview_url"]
+
+    img_resp = client.get(cap_data["preview_url"])
+    assert img_resp.status_code == 200
+    assert img_resp["Content-Type"] == "image/png"
+
+    disc_resp = client.get("/api/v1/plant/devices/discover/")
+    assert disc_resp.status_code == 200
+    disc_data = disc_resp.json()
+    assert disc_data["sdk_readiness"]["gige_vision_verified"] is False
+    assert len(disc_data["replay_sources"]) >= 1
 
     # USB, RTSP, and GigE Vision must NEVER claim verified from recorded files
     for src_type, uri in (
@@ -278,6 +293,32 @@ def test_dataset_studio_duplicate_blocking_export_and_correction_approval(client
     assert rev_resp.json()["approval_status"] == OperatorCorrection.ApprovalStatus.APPROVED
     assert rev_resp.json()["promoted_sample_id"] is not None
     assert ModelVersion.objects.count() == before_models  # still zero auto-training
+
+    # Custom category, version bump, and bulk directory import
+    cat_resp = client.post(
+        f"/api/v1/datasets/{col_id}/categories/",
+        data=json.dumps({"category": "hairline_crack"}),
+        content_type="application/json",
+    )
+    assert cat_resp.status_code == 200
+    assert "hairline_crack" in cat_resp.json()["categories"]
+
+    bump_resp = client.post(
+        f"/api/v1/datasets/{col_id}/bump-version/",
+        data=json.dumps({"note": "Added verified scratch evidence"}),
+        content_type="application/json",
+    )
+    assert bump_resp.status_code == 200
+    assert bump_resp.json()["version_tag"] == "v1.3"
+    assert bump_resp.json()["training_dir"]
+
+    bulk_resp = client.post(
+        f"/api/v1/datasets/{col_id}/import-directory/",
+        data=json.dumps({"directory": str(replay_dir.parent / "train" / "good"), "split": "calibration", "label": "good"}),
+        content_type="application/json",
+    )
+    assert bulk_resp.status_code == 200
+    assert bulk_resp.json()["imported"] >= 1
 
 
 # ---------------------------------------------------------------------------
@@ -447,6 +488,15 @@ def test_opcua_40100_1_and_mqtt_adapters_disconnect_recovery_and_audit(client, s
     assert mq_rec.status_code == 200
     assert mq_rec.json()["recovered_events"] >= 1
     assert IndustrialCommandAudit.objects.filter(dry_run=True).count() >= 7
+
+    # Complete OPC 40100-1 loopback client self-test (including timeout + reset + disconnect + recovery)
+    selftest = client.post("/api/v1/industrial/opcua/selftest/", data="{}", content_type="application/json")
+    assert selftest.status_code == 200
+    st_data = selftest.json()
+    assert st_data["passed"] is True
+    assert st_data["physical_plc_commissioned"] is False
+    assert st_data["dry_run"] is True
+    assert st_data["passed_steps"] == st_data["total_steps"] >= 10
 
 
 # ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ from . import (
     model_governance,
     plant_ops,
     quality_analytics,
+    validation_program,
 )
 from .models import (
     DatasetCollection,
@@ -59,6 +60,7 @@ def _serialize_collection(col: DatasetCollection) -> dict:
         "sample_count": len(samples),
         "split_counts": split_counts,
         "duplicate_count": dup_count,
+        "training_dir": dataset_studio.collection_training_path(col),
         "updated_at": col.updated_at.isoformat(),
     }
 
@@ -106,6 +108,11 @@ def _serialize_correction(c: OperatorCorrection) -> dict:
 # Camera Commissioning APIs (Objective 2)
 # ---------------------------------------------------------------------------
 
+@require_GET
+def plant_devices_discover(request):
+    return JsonResponse(camera_adapters.discover_local_devices())
+
+
 @require_POST
 def plant_camera_probe(request, key):
     plant = get_object_or_404(PlantProfile, pk=key)
@@ -123,16 +130,44 @@ def plant_camera_probe(request, key):
 def plant_camera_test_capture(request, key):
     plant = get_object_or_404(PlantProfile, pk=key)
     adapter = camera_adapters.get_camera_adapter(plant)
-    _raw, result = adapter.test_capture()
+    raw, result = adapter.test_capture()
+    preview_url = None
     if result.get("captured") and result.get("quality"):
         state = dict(plant.commissioning_state or {})
         state["last_quality"] = result["quality"]
         state["last_capture_file"] = result.get("source_file", "")
+        if raw:
+            state["last_capture_preview_path"] = camera_adapters.save_test_capture_preview(plant, raw)
+            preview_url = f"/api/v1/plant/profiles/{plant.id}/test-capture/image/"
         plant.commissioning_state = state
         plant.save(update_fields=["commissioning_state", "updated_at"])
     checklist = camera_adapters.build_commissioning_checklist(plant)
     status_code = 200 if result.get("captured") else 409
-    return JsonResponse({"plant_id": str(plant.id), "capture": result, "commissioning": checklist}, status=status_code)
+    return JsonResponse(
+        {
+            "plant_id": str(plant.id),
+            "capture": result,
+            "preview_url": preview_url,
+            "commissioning": checklist,
+        },
+        status=status_code,
+    )
+
+
+@require_GET
+def plant_camera_test_capture_image(request, key):
+    plant = get_object_or_404(PlantProfile, pk=key)
+    state = plant.commissioning_state if isinstance(plant.commissioning_state, dict) else {}
+    rel = state.get("last_capture_preview_path")
+    if not rel:
+        return HttpResponse(status=404)
+    try:
+        path = plant_ops.resolve_safe_path(rel, must_exist=True, expect_dir=False)
+        resp = HttpResponse(path.read_bytes(), content_type="image/png")
+        resp["Cache-Control"] = "private, no-store"
+        return resp
+    except (OSError, ValueError):
+        return HttpResponse(status=404)
 
 
 # ---------------------------------------------------------------------------
@@ -267,6 +302,52 @@ def dataset_export(request, key):
 
 
 @require_POST
+def dataset_import_directory(request, key):
+    col = get_object_or_404(DatasetCollection, pk=key)
+    try:
+        data = _json_body(request)
+        directory = str(data.get("directory") or "").strip()
+        split = str(data.get("split") or "train").strip().lower()
+        label = str(data.get("label") or "good").strip().lower()
+        result = dataset_studio.import_directory_into_collection(
+            col,
+            directory,
+            split=split,
+            label=label,
+            capture_conditions=data.get("capture_conditions") if isinstance(data.get("capture_conditions"), dict) else None,
+        )
+        return JsonResponse(result, status=200)
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+
+@require_POST
+def dataset_add_category(request, key):
+    col = get_object_or_404(DatasetCollection, pk=key)
+    try:
+        data = _json_body(request)
+        cats = dataset_studio.add_collection_category(col, str(data.get("category") or ""))
+        return JsonResponse({"id": str(col.id), "categories": cats})
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+
+@require_POST
+def dataset_bump_version(request, key):
+    col = get_object_or_404(DatasetCollection, pk=key)
+    try:
+        data = _json_body(request) if request.body else {}
+        updated = dataset_studio.bump_collection_version(
+            col,
+            new_version_tag=data.get("version_tag"),
+            note=str(data.get("note") or ""),
+        )
+        return JsonResponse(_serialize_collection(updated))
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+
+@require_POST
 def correction_create(request):
     try:
         data = _json_body(request)
@@ -370,6 +451,34 @@ def industrial_opcua_command(request):
         res = industrial_io.opcua_adapter.execute_command(method, params)
         return JsonResponse(res, status=200 if res.get("ok") else (409 if res.get("queued_offline") else 400))
     except (ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+
+@require_POST
+def industrial_opcua_selftest(request):
+    report = industrial_io.run_opcua_client_selftest()
+    return JsonResponse(report, status=200 if report["passed"] else 500)
+
+
+@require_POST
+def validation_run(request):
+    from django.conf import settings
+
+    try:
+        data = _json_body(request) if request.body else {}
+        risk_profile = str(data.get("risk_profile") or "balanced").strip()
+        if risk_profile not in {"high_recall", "balanced", "low_fpr"}:
+            raise ValueError("Invalid risk_profile")
+        suite_dir = (settings.BASE_DIR / "artifacts" / "validation-suite").resolve()
+        report_path = (settings.BASE_DIR / "artifacts" / "validation-suite" / "latest-report.json").resolve()
+        report = validation_program.run_validation_program(
+            suite_dir,
+            output_report=report_path,
+            risk_profile=risk_profile,
+            generate_if_missing=True,
+        )
+        return JsonResponse(report)
+    except (OSError, ValueError, TypeError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
 
