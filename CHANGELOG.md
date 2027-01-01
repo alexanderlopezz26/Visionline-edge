@@ -2,6 +2,14 @@
 
 All notable changes to **VisionLine Edge QA** are documented in this file. Prebuilt Windows x64 portable archives are published under [GitHub Releases](https://github.com/alexanderlopezz26/Visionline-edge/releases).
 
+## v0.10.0 — 2027-01-01
+
+### Added
+- **Multi-Condition Focus & Exposure Stress + Camera Slices (`visionline/validation_program.py`, `POST /api/v1/validation/run/`)**: added `focus_blur` (Gaussian defocus) and `exposure_shift` (EV shifts) test conditions, `by_camera` / `station` / `recipe` metadata in validation reports, and an interactive **Multi-Condition Benchmark & Dataset License Compliance** panel in `/operations/`.
+- **Cross-Platform Device Discovery & Live Commissioning Capture Preview (`visionline/camera_adapters.py`, `/plant/`)**: zero-subprocess Windows UVC camera discovery (`winreg` `KSCATEGORY_VIDEO_CAMERA`) + Linux `/dev/video*` + local replay folder discovery (`GET /api/v1/plant/devices/discover/`), station profile selector dropdown, and persisted PNG test-capture preview (`GET /api/v1/plant/profiles/{key}/test-capture/image/`).
+- **Visual Dataset Studio Annotator, Bulk Import, Versioning & Training Bridge (`/datasets/`, `visionline/dataset_studio.py`)**: click-to-inspect `<canvas>` defect region editor, authorized directory bulk import (`POST /api/v1/datasets/{key}/import-directory/`), custom defect category creation (`/categories/`), version bump snapshots (`/bump-version/`), direct training path handoff into `/plant/` (supporting explicit `train/good` + `calibration/good` + `validation/` splits), and contextual correction link from `/review/<id>/`.
+- **Cross-SKU / Station Model Comparison UI & OPC 40100-1 11-Step Self-Test**: added side-by-side Model Comparison table with SKU filter in `/plant/`, `PublishError` + `SimulateTimeout` + `run_opcua_client_selftest()` (`POST /api/v1/industrial/opcua/selftest/`), Operations Center time-window selector (`24h`/`7d`/`30d`), chronological reject-rate SVG trend chart, actionable Review Queue KPI link, and `aria-busy` microinteraction states.
+
 ## v0.9.0 — 2026-12-26
 
 ### Added

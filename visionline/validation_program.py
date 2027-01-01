@@ -237,6 +237,25 @@ def compute_industrial_metrics(
             "latency_p95_ms": round(float(np.percentile(cond_timings, 95)), 3) if cond_timings else None,
         }
 
+    # Breakdown by camera profile (if present on rows)
+    by_camera: dict[str, dict] = {}
+    cameras = sorted({row.get("camera", "default_camera") for row in rows})
+    for cam in cameras:
+        cam_rows = [row for row in rows if row.get("camera", "default_camera") == cam]
+        cmr = rates(cam_rows)
+        cmp_p = cmr["precision"] or 0.0
+        cmp_r = cmr["recall"] or 0.0
+        cmp_f1 = (2.0 * cmp_p * cmp_r / (cmp_p + cmp_r)) if (cmp_p + cmp_r) > 0 else 0.0
+        by_camera[cam] = {
+            "n": cmr["n"],
+            "auroc": round(cmr["auroc"], 4) if cmr["auroc"] is not None else None,
+            "f1": round(cmp_f1, 4),
+            "fpr": round(cmr["fpr"], 4) if cmr["fpr"] is not None else None,
+            "fnr": round(cmr["fnr"], 4) if cmr["fnr"] is not None else None,
+            "false_rejects": cmr["confusion"]["fp"],
+            "false_accepts": cmr["confusion"]["fn"],
+        }
+
     # Breakdown by defect category
     defect_labels = sorted({row["label"] for row in rows if row.get("label") and row["label"] != "good"})
     by_defect: dict[str, dict] = {}
@@ -297,6 +316,7 @@ def compute_industrial_metrics(
         "risk_policy_met": len(risk_warnings) == 0,
         "risk_warnings": risk_warnings,
         "by_condition": by_condition,
+        "by_camera": by_camera,
         "by_defect": by_defect,
     }
 
@@ -324,6 +344,8 @@ def _render_product_sample(
     *,
     label: str = "good",
     illumination: float = 1.0,
+    exposure_ev: float = 0.0,
+    focus_blur_px: float = 0.0,
     shift_xy: tuple[int, int] = (0, 0),
     camera_profile: str = "cam_a_160",
 ) -> tuple[Image.Image, dict]:
@@ -391,16 +413,20 @@ def _render_product_sample(
     arr = arr + rng.normal(0.0, noise_sigma, arr.shape)
     img = Image.fromarray(np.uint8(np.clip(arr, 0, 255)))
 
-    if illumination != 1.0:
-        img = ImageEnhance.Brightness(img).enhance(illumination)
-    if camera_profile == "cam_b_192_soft":
-        img = img.filter(ImageFilter.GaussianBlur(radius=0.6))
+    effective_gain = illumination * (2.0 ** exposure_ev)
+    if effective_gain != 1.0:
+        img = ImageEnhance.Brightness(img).enhance(effective_gain)
+    blur_radius = focus_blur_px + (0.6 if camera_profile == "cam_b_192_soft" else 0.0)
+    if blur_radius > 0.0:
+        img = img.filter(ImageFilter.GaussianBlur(radius=blur_radius))
 
     conditions = {
         "sku": spec.sku,
         "product_type": spec.product_type,
         "surface": spec.surface,
         "illumination_gain": illumination,
+        "exposure_ev": exposure_ev,
+        "focus_blur_px": round(blur_radius, 2),
         "position_shift_px": list(shift_xy),
         "camera_profile": camera_profile,
         "resolution": [size, size],
@@ -435,11 +461,29 @@ def generate_industrial_validation_suite(
         sku_dir = output_dir / spec.sku
         records: list[dict] = []
 
-        def _save(split: str, label: str, cond_name: str, idx: int, *, illum=1.0, shift=(0, 0), cam="cam_a_160"):
+        def _save(
+            split: str,
+            label: str,
+            cond_name: str,
+            idx: int,
+            *,
+            illum=1.0,
+            exposure_ev=0.0,
+            focus_blur=0.0,
+            shift=(0, 0),
+            cam="cam_a_160",
+        ):
             folder = sku_dir / split / label
             folder.mkdir(parents=True, exist_ok=True)
             img, cond = _render_product_sample(
-                spec, rng, label=label, illumination=illum, shift_xy=shift, camera_profile=cam
+                spec,
+                rng,
+                label=label,
+                illumination=illum,
+                exposure_ev=exposure_ev,
+                focus_blur_px=focus_blur,
+                shift_xy=shift,
+                camera_profile=cam,
             )
             fname = f"{cond_name}_{idx:03d}.png"
             out_path = folder / fname
@@ -477,6 +521,10 @@ def generate_industrial_validation_suite(
             _save("test", "good", "position_shift", i, shift=(2 if i % 2 == 0 else -2, 1 if i < 2 else -1), cam="cam_a_160")
         for i in range(4):
             _save("test", "good", "alternate_camera", i, illum=1.04, cam="cam_b_192_soft")
+        for i in range(3):
+            _save("test", "good", "focus_blur", i, focus_blur=0.85, cam="cam_a_160")
+        for i in range(3):
+            _save("test", "good", "exposure_shift", i, exposure_ev=-0.35 if i % 2 == 0 else 0.30, cam="cam_a_160")
 
         for i in range(4):
             _save("test", "subtle_scratch", "subtle_defect", i, illum=0.92 if i % 2 else 1.08)
@@ -484,6 +532,10 @@ def generate_industrial_validation_suite(
             _save("test", "surface_stain", "lighting_shift", i, illum=0.80 if i % 2 else 1.20)
         for i in range(3):
             _save("test", "edge_chip", "alternate_camera", i, cam="cam_b_192_soft")
+        for i in range(2):
+            _save("test", "subtle_scratch", "focus_blur", i, focus_blur=0.85, cam="cam_a_160")
+        for i in range(2):
+            _save("test", "surface_stain", "exposure_shift", i, exposure_ev=-0.30 if i % 2 == 0 else 0.28)
         for i in range(3):
             _save("test", "unknown_product", "unknown_product", i, illum=1.0)
 
@@ -518,10 +570,13 @@ def generate_industrial_validation_suite(
 def _load_split_records(sku_dir: Path) -> dict[str, list[dict]]:
     manifest_file = sku_dir / "manifest.json"
     condition_by_path: dict[str, str] = {}
+    camera_by_path: dict[str, str] = {}
     if manifest_file.is_file():
         mdata = json.loads(manifest_file.read_text(encoding="utf-8"))
         for entry in mdata.get("records", []):
             condition_by_path[entry["path"]] = entry.get("condition", "nominal")
+            cc = entry.get("capture_conditions") or {}
+            camera_by_path[entry["path"]] = str(cc.get("camera_profile") or "cam_a_160")
 
     split_records: dict[str, list[dict]] = {s: [] for s in REQUIRED_SPLITS}
     for split_name in REQUIRED_SPLITS:
@@ -545,6 +600,7 @@ def _load_split_records(sku_dir: Path) -> dict[str, list[dict]]:
                     "filename": img_path.name,
                     "label": label_dir.name,
                     "condition": condition_by_path.get(rel, "nominal"),
+                    "camera": camera_by_path.get(rel, "cam_a_160"),
                     "bytes": raw,
                     "sha256": digest(raw),
                     "dhash": dh,
@@ -559,6 +615,8 @@ def run_sku_validation(
     protocols: tuple[str, ...] = (PROTOCOL, PROTOCOL_V2),
     risk_profile: str = "balanced",
     zones: list[dict] | None = None,
+    station_name: str = "Station 01 (Offline Validation)",
+    recipe_name: str | None = None,
 ) -> dict:
     """Train, calibrate, validate, and compare protocols on a single SKU with strict leakage checks."""
     sku_dir = Path(sku_dir)
@@ -600,6 +658,7 @@ def run_sku_validation(
                 rows.append({
                     "label": rec["label"],
                     "condition": rec["condition"],
+                    "camera": rec.get("camera", "cam_a_160"),
                     "score": score,
                     "decision": decision(score, thresh),
                     "inference_ms": elapsed_ms,
@@ -630,6 +689,9 @@ def run_sku_validation(
 
     return {
         "sku": sku_dir.name,
+        "station": station_name,
+        "recipe": recipe_name or f"{sku_dir.name} Validation Recipe",
+        "cameras": sorted({r.get("camera", "cam_a_160") for r in split_records["test"]}),
         "risk_profile": risk_profile,
         "split_counts": {k: len(v) for k, v in split_records.items()},
         "leakage_audit": leakage_report,

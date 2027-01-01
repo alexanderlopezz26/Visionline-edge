@@ -271,13 +271,20 @@ def train_and_validate_model(
         raise ValueError("Dataset must contain a 'train/good' directory with normal images")
 
     good_paths = images(train_good_dir)
-    if len(good_paths) < 4:
-        raise ValueError("At least 4 normal images are required in 'train/good' (for train + calibration split)")
+    cal_good_dir = root / "calibration" / "good"
+    explicit_cal = images(cal_good_dir) if cal_good_dir.is_dir() else []
 
-    shuffled = list(good_paths)
-    random.Random(SEED).shuffle(shuffled)
-    holdout = max(2, len(shuffled) // 5)
-    cal_paths, trn_paths = shuffled[:holdout], shuffled[holdout:]
+    if len(explicit_cal) >= 2:
+        if len(good_paths) < 2:
+            raise ValueError("At least 2 normal images are required in 'train/good' when 'calibration/good' is provided")
+        trn_paths, cal_paths = list(good_paths), list(explicit_cal)
+    else:
+        if len(good_paths) < 4:
+            raise ValueError("At least 4 normal images are required in 'train/good' (for train + calibration split)")
+        shuffled = list(good_paths)
+        random.Random(SEED).shuffle(shuffled)
+        holdout = max(2, len(shuffled) // 5)
+        cal_paths, trn_paths = shuffled[:holdout], shuffled[holdout:]
 
     known_hashes: set[str] = set()
     train_bytes: list[bytes] = []
@@ -317,8 +324,15 @@ def train_and_validate_model(
     payload = (json.dumps(artifact, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
     detector = Detector.from_bytes(payload)
 
-    # Locate independent validation/test split (val/ preferred, fallback to test/)
-    eval_root = (root / "val") if (root / "val").is_dir() else ((root / "test") if (root / "test").is_dir() else None)
+    # Locate independent validation/test split (validation/ or val/ preferred, fallback to test/)
+    if (root / "validation").is_dir():
+        eval_root = root / "validation"
+    elif (root / "val").is_dir():
+        eval_root = root / "val"
+    elif (root / "test").is_dir():
+        eval_root = root / "test"
+    else:
+        eval_root = None
     eval_groups: dict[str, list[Path]] = {}
     if eval_root is not None:
         eval_groups = {

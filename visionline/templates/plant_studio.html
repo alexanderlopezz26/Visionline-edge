@@ -23,6 +23,19 @@
     <section class="panel" aria-labelledby="plant-profile-title">
       <div class="section-heading">
         <div><p class="section-kicker">01 Plant &amp; camera</p><h2 id="plant-profile-title">Plant hierarchy &amp; capture source</h2></div>
+        <button type="button" id="discover-devices-btn" class="button button-secondary button-small">Discover devices</button>
+      </div>
+      <div class="field">
+        <label for="plant-select">Configured station profile</label>
+        <select id="plant-select"></select>
+      </div>
+      <div id="discovered-devices-box" class="commissioning-box" hidden>
+        <div class="commissioning-head">
+          <h3 class="sub-heading">Discovered local sources &amp; cameras</h3>
+          <button type="button" id="close-discover-btn" class="button button-secondary button-small">Hide</button>
+        </div>
+        <ul id="discovered-devices-list" class="commissioning-steps"></ul>
+        <p id="discovered-devices-note" class="helper-text"></p>
       </div>
       <div id="source-verification" class="verification-banner" role="status">Checking capture source...</div>
       <form id="plant-form" class="plant-form">
@@ -84,6 +97,9 @@
         </div>
         <progress id="commissioning-meter" value="0" max="6" aria-label="Station commissioning progress">0%</progress>
         <ul id="commissioning-steps" class="commissioning-steps"></ul>
+        <div id="test-capture-preview-wrap" class="capture-preview-wrap" hidden>
+          <img id="test-capture-preview" alt="Commissioning test capture frame">
+        </div>
         <p id="quality-check-summary" class="helper-text" role="status"></p>
       </div>
     </section>
@@ -296,4 +312,34 @@
       </div>
     </section>
   </div>
+
+  <section class="panel" aria-labelledby="compare-models-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">06 Model comparison</p><h2 id="compare-models-title">Compare models by SKU, recipe &amp; station</h2></div>
+      <div class="field-inline">
+        <label for="compare-sku-filter">Filter by SKU</label>
+        <input id="compare-sku-filter" maxlength="64" placeholder="All SKUs">
+        <button type="button" id="compare-refresh-btn" class="button button-secondary button-small">Compare</button>
+      </div>
+    </div>
+    <div class="scroll" role="region" aria-label="Model comparison table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Cross-recipe and cross-station model comparison with industrial metrics, approval actor, and live production fail rate</caption>
+        <thead>
+          <tr>
+            <th scope="col">Version</th>
+            <th scope="col">SKU / Recipe</th>
+            <th scope="col">Station</th>
+            <th scope="col">AUROC &amp; F1</th>
+            <th scope="col">FPR &amp; FNR</th>
+            <th scope="col">Approval</th>
+            <th scope="col">Live fail rate</th>
+          </tr>
+        </thead>
+        <tbody id="compare-models-tbody">
+          <tr><td colspan="7" class="empty-cell">No trained models available for comparison</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 {% endblock %}

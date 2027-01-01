@@ -106,12 +106,12 @@ Para ejecutar el reloj de estación desacoplado del navegador o correr pruebas y
 | `GET` | `/api/v1/station/status/?include=inspections`, `/inputs/`, `/metrics/` | Estado combinado de estación + inspecciones, imágenes disponibles y métricas |
 | `POST` | `/api/v1/station/commands/` | Iniciar/detener replay o cambiar escenario del controlador |
 | `GET`, `POST` | `/api/v1/plant/profiles/`, `/recipes/`, `/overview/` | Gestión de plantas, estaciones y recetas |
-| `POST` | `/api/v1/plant/profiles/{key}/probe/`, `/test-capture/` | Sonda de conexión de cámara, captura de prueba y diagnóstico óptico de calidad |
+| `GET`, `POST` | `/api/v1/plant/devices/discover/`, `/profiles/{key}/probe/`, `/test-capture/` | Descubrimiento local de fuentes/cámaras UVC, sonda de conexión, captura de prueba con vista previa y diagnóstico óptico |
 | `POST` | `/api/v1/plant/recipes/{key}/zones/`, `/train/`, `/activate/`, `/rollback/` | Configurar ROIs, entrenar con compuerta (`F1`/`Recall`/`FPR`/`FNR`), activar y revertir |
 | `GET`, `POST` | `/api/v1/plant/models/{key}/approve/`, `/deploy/`, `/models/compare/` | Aprobar, desplegar y comparar versiones por receta, SKU y estación |
-| `GET`, `POST` | `/api/v1/datasets/`, `/datasets/{key}/samples/`, `/export/`, `/corrections/` | Gestión de datasets, etiquetado con regiones, exportación ZIP y correcciones humanas aprobadas |
-| `GET`, `POST` | `/api/v1/industrial/status/`, `/opcua/command/`, `/mqtt/publish/` | Estado e integración dry-run OPC 40100-1 (Machine Vision) y MQTT con cola offline |
-| `GET` | `/api/v1/operations/summary/` y `/api/v1/plant/drift/` | Centro de producción y calidad (turnos, Pareto, cambios de distribución, SKU, estaciones y deriva) |
+| `GET`, `POST` | `/api/v1/datasets/`, `/samples/`, `/import-directory/`, `/bump-version/`, `/export/`, `/corrections/` | Gestión de datasets, anotador visual de regiones, importación masiva, exportación ZIP y correcciones humanas aprobadas |
+| `GET`, `POST` | `/api/v1/industrial/status/`, `/opcua/command/`, `/opcua/selftest/`, `/mqtt/publish/` | Estado, autoprueba de 11 pasos OPC 40100-1 (Machine Vision) y MQTT con cola offline en dry-run |
+| `GET`, `POST` | `/api/v1/operations/summary/`, `/api/v1/validation/run/` y `/api/v1/plant/drift/` | Centro de producción y calidad (turnos, Pareto, tendencias, PSI, validación multicondición y deriva) |
 
 ---
 

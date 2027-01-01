@@ -307,6 +307,114 @@ class StaticImageAdapter(CameraAdapter):
             return None, {"captured": False, "error": str(exc)}
 
 
+def discover_os_uvc_cameras() -> list[dict]:
+    """Discover local USB/UVC cameras read-only via OS interfaces (never claims industrial GigE certification)."""
+    devices: list[dict] = []
+    if os.name == "nt":
+        try:
+            import winreg
+
+            key_path = r"SYSTEM\CurrentControlSet\Control\DeviceClasses\{e5323777-f976-4f5b-9b55-b94699c46e44}"
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path) as root_key:
+                count = min(winreg.QueryInfoKey(root_key)[0], 32)
+                for idx in range(count):
+                    sub = winreg.EnumKey(root_key, idx)
+                    try:
+                        with winreg.OpenKey(root_key, sub + r"\#GLOBAL\Device Parameters") as dp:
+                            friendly, _ = winreg.QueryValueEx(dp, "FriendlyName")
+                    except OSError:
+                        continue
+                    vid_pid = re.search(r"VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}", sub)
+                    devices.append({
+                        "name": str(friendly).strip()[:80],
+                        "device_id": vid_pid.group(0).upper() if vid_pid else f"UVC-{idx}",
+                        "source_type": PlantProfile.SourceType.USB_CAMERA,
+                        "source_uri": str(len(devices)),
+                        "detected_physically": True,
+                        "industrial_certified": False,
+                        "platform": "windows_uvc",
+                        "note": "Physical OS USB/UVC device identified; consumer webcams do NOT certify industrial GigE Vision compatibility.",
+                    })
+        except OSError:
+            pass
+    elif Path("/dev").is_dir():
+        for node in sorted(Path("/dev").glob("video*"))[:16]:
+            devices.append({
+                "name": f"V4L2 Device ({node.name})",
+                "device_id": node.name,
+                "source_type": PlantProfile.SourceType.USB_CAMERA,
+                "source_uri": str(node),
+                "detected_physically": True,
+                "industrial_certified": False,
+                "platform": "linux_v4l2",
+                "note": "V4L2 video node detected; requires on-site optical and capture verification.",
+            })
+    return devices
+
+
+def discover_local_devices() -> dict:
+    """Discover local replay directories, OS UVC cameras, and report SDK readiness for RTSP / GigE Vision."""
+    replay_sources: list[dict] = []
+    candidate_dirs = [settings.REPLAY_ROOT.resolve()]
+    demo_replay = (settings.BASE_DIR / "data" / "demo" / "replay").resolve()
+    if demo_replay not in candidate_dirs and demo_replay.is_dir():
+        candidate_dirs.append(demo_replay)
+
+    for folder in candidate_dirs:
+        if not folder.is_dir():
+            continue
+        count = sum(
+            1 for p in folder.iterdir()
+            if p.is_file() and not p.is_symlink() and p.suffix.lower() in IMAGE_SUFFIXES
+        )
+        rel = (
+            folder.relative_to(settings.BASE_DIR.resolve()).as_posix()
+            if settings.BASE_DIR.resolve() in folder.parents
+            else ""
+        )
+        replay_sources.append({
+            "name": f"Local Replay ({folder.name})",
+            "source_type": PlantProfile.SourceType.DIRECTORY_REPLAY,
+            "source_uri": rel,
+            "image_count": count,
+            "verified": count > 0,
+            "industrial_certified": False,
+            "note": f"Reproducible offline image folder ({count} PNG/JPEG files).",
+        })
+
+    uvc_cameras = discover_os_uvc_cameras()
+    has_cv2 = importlib.util.find_spec("cv2") is not None
+    has_harvesters = importlib.util.find_spec("harvesters") is not None
+    return {
+        "discovered_at": datetime.now(timezone.utc).isoformat(),
+        "replay_sources": replay_sources,
+        "usb_uvc_devices": uvc_cameras,
+        "sdk_readiness": {
+            "opencv_uvc_installed": has_cv2,
+            "harvesters_genicam_installed": has_harvesters,
+            "gige_vision_verified": False,
+            "rtsp_verified": False,
+        },
+        "honesty_notice": (
+            "Discovering a local USB webcam or replay folder does NOT certify industrial GigE Vision / GenICam "
+            "or RTSP camera compatibility. Physical hardware + vendor SDK commissioning is required."
+        ),
+    }
+
+
+def save_test_capture_preview(plant: PlantProfile, raw: bytes) -> str:
+    """Persist a resized PNG preview of the latest commissioning test capture inside artifacts/commissioning/."""
+    img = decode(raw, resize=False)
+    img.thumbnail((640, 480))
+    out_dir = (settings.BASE_DIR / "artifacts" / "commissioning").resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"{plant.id}-latest.png"
+    img.save(out_path, format="PNG")
+    if settings.BASE_DIR.resolve() in out_path.parents:
+        return out_path.relative_to(settings.BASE_DIR.resolve()).as_posix()
+    return str(out_path)
+
+
 class UsbCameraAdapter(CameraAdapter):
     source_type = PlantProfile.SourceType.USB_CAMERA
     capabilities = CameraCapabilities(
@@ -321,7 +429,7 @@ class UsbCameraAdapter(CameraAdapter):
     def probe(self) -> dict:
         has_cv2 = importlib.util.find_spec("cv2") is not None
         device_idx = (self.plant.source_uri or "0").strip()
-        linux_nodes = sorted(str(p) for p in Path("/dev").glob("video*")) if os.name != "nt" and Path("/dev").is_dir() else []
+        detected = discover_os_uvc_cameras()
         return {
             "connected": False,
             "verified": False,
@@ -330,10 +438,11 @@ class UsbCameraAdapter(CameraAdapter):
             "adapter": "UsbCameraAdapter",
             "driver_installed": has_cv2,
             "device_index": device_idx,
-            "detected_nodes": linux_nodes[:8],
+            "detected_devices": detected,
+            "detected_nodes": [d["device_id"] for d in detected],
             "capabilities": self.capabilities.__dict__,
             "message": (
-                "USB UVC adapter configured (not industrial-grade certified). "
+                f"USB UVC adapter configured ({len(detected)} OS camera device(s) detected; NOT industrial-grade certified). "
                 + (
                     "OpenCV backend detected; run an on-site hardware capture check to validate optics and exposure."
                     if has_cv2
