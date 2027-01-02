@@ -62,8 +62,14 @@ def _apply_runtime_environment(data_dir: Path, *, remote_host: str = "") -> dict
         profiles_path = layout["root"] / "config" / "postgres-profiles.dpapi"
         try:
             active_profile = get_active_profile(profiles_path)
-        except OSError:
+            os.environ.pop("VISIONLINE_DB_PROFILE_QUARANTINED", None)
+        except OSError as exc:
             active_profile = None
+            os.environ["VISIONLINE_DB_PROFILE_QUARANTINED"] = "1"
+            logging.getLogger("visionline.server").warning(
+                "DPAPI PostgreSQL profile could not be decrypted and was quarantined: %s",
+                type(exc).__name__,
+            )
         if active_profile is None or active_profile.get("managed_local"):
             try:
                 managed = ensure_managed_local_postgres(layout["root"])
@@ -199,14 +205,14 @@ def wait_for_cluster_ready(
 
 def _run_server(args) -> int:
     data_dir = get_data_dir(args.data_dir)
-    layout = _apply_runtime_environment(data_dir, remote_host=args.remote_host or "")
-
-    log_file = layout["logs"] / "visionline-server.log"
+    early_layout = ensure_data_layout(data_dir)
+    log_file = early_layout["logs"] / "visionline-server.log"
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[logging.FileHandler(log_file, encoding="utf-8")],
     )
+    layout = _apply_runtime_environment(data_dir, remote_host=args.remote_host or "")
 
     import django
     from django.core.management import call_command
