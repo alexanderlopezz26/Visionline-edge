@@ -2,6 +2,15 @@
 
 All notable changes to **VisionLine Edge QA** are documented in this file. Prebuilt Windows x64 portable archives are published under [GitHub Releases](https://github.com/alexanderlopezz26/Visionline-edge/releases).
 
+## v0.10.1 — 2027-01-01
+
+### Fixed
+- **WebView2 HTTP 4xx/5xx Overlay Handling (`launcher/Program.cs`)**: restricted the generic `"Station connection interrupted"` overlay to genuine network failures (`args.HttpStatusCode == 0`), allowing localized HTTP 503 database recovery and HTTP 403/404 views to render directly inside the desktop window.
+- **Cloudflare Authenticode Verification, Startup Logging & Reverse-Proxy Headers (`visionline/remote_access.py`, `visionline_server.py`, `Dockerfile`)**: preferred `pwsh` and stripped `PSModulePath` when invoking legacy `powershell.exe` for `cloudflared.exe` signature checks, initialized server file logging before environment/cluster bootstrap so DPAPI quarantine and managed-PG warnings are captured, and added Waitress `--trusted-proxy` flags in `Dockerfile` for reverse-proxy `VISIONLINE_HTTPS_ONLY=1` deployments.
+
+### Added
+- **Supply Chain & Release Integrity (`.github/workflows/release.yml`, `scripts/build_portable_windows.ps1`, `SECURITY.md`)**: added CycloneDX 1.5 SBOM (`VisionLine-sbom.cdx.json`) and GitHub Actions build provenance attestation (`actions/attest-build-provenance`), documented Windows SmartScreen & SHA-256 verification in `README-PORTABLE.txt`, and updated supported version metadata in `SECURITY.md`.
+
 ## v0.10.0 — 2027-01-01
 
 ### Added

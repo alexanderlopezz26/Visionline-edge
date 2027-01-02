@@ -225,3 +225,8 @@ def test_launcher_source_uses_localized_strings_for_all_dialogs():
     assert 'LauncherUiPrefs.T("Station connection interrupted"' in src
     assert 'LauncherUiPrefs.T("VisionLine Station & Cluster Status"' in src
     assert 'LauncherUiPrefs.T("VisionLine System Diagnostics"' in src
+    assert "args.HttpStatusCode > 0" in src
+
+    remote_src = (repo_root / "visionline" / "remote_access.py").read_text(encoding="utf-8")
+    assert 'env.pop("PSModulePath", None)' in remote_src
+    assert 'shutil.which("pwsh")' in remote_src

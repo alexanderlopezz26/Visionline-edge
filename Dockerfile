@@ -21,4 +21,4 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo && waitress-serve --host=0.0.0.0 --port=${PORT:-8000} visionline.wsgi:application"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo && waitress-serve --host=0.0.0.0 --port=${PORT:-8000} --trusted-proxy=* --trusted-proxy-count=1 --trusted-proxy-headers='x-forwarded-proto x-forwarded-for' visionline.wsgi:application"]

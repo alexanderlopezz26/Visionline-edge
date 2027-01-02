@@ -571,7 +571,7 @@ namespace VisionLine.Launcher
                     _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
                     _webView.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
                     {
-                        if (args.IsSuccess)
+                        if (args.IsSuccess || args.HttpStatusCode > 0 || args.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled)
                         {
                             _overlay.Visible = false;
                         }
